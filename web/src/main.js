@@ -1,7 +1,7 @@
 import { Actor, Stage } from './player.js';
 import { Clip, unlock, unlocked } from './sound.js';
 import { Call } from './call.js';
-import { lang, problem, speak, t } from './i18n.js';
+import { SERVICE, lang, problem, speak, t } from './i18n.js';
 import { MOODS, face, giant, h, icon, nippon, paint, player } from './poster.js';
 
 const $app = document.getElementById('app');
@@ -330,7 +330,7 @@ async function room(id) {
 }
 
 // ---- the keys ----
-const SERVICE = { aniwaffle: 'Aniwaffle', openai: 'OpenAI', deepgram: 'Deepgram', gemini: 'Gemini' }, T_OVER = ['hung_up', 'idle', 'lost', 'mic'];
+const T_OVER = ['hung_up', 'idle', 'lost', 'mic'];
 const KEYS = { aniwaffle: 'https://aniwaffle.com/app/keys', openai: 'https://platform.openai.com/api-keys', deepgram: 'https://console.deepgram.com/', gemini: 'https://aistudio.google.com/apikey' };
 async function settings() {
   document.title = `${t('settings')} · ${t('name')}`; document.body.className = 'set'; paint([.62, .19, 300]);

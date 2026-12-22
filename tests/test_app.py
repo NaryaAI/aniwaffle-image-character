@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from livekit import api
 from PIL import Image, ImageDraw
 
-from app import aniwaffle, checks, config, db, engine, gemini, main, make, poster, seed
+from app import aniwaffle, brief, checks, config, db, engine, gemini, main, make, poster, seed
 
 DOC = {"lang": "en", "name": "Ann", "persona": "p", "greeting": "hi", "mood": "happy", "voice": {"id": "v1", "name": "V", "kind": "default"}, "base": "base-1.webp", "w": 400, "h": 500}
 ALL = {"aniwaffle": "aw-0123456789abcd", "openai": "sk-0123456789efgh", "deepgram": "dg-0123456789ijkl", "gemini": "gm-0123456789mnop"}
@@ -119,6 +119,17 @@ def test_a_voice_this_key_cannot_use_is_replaced_before_the_call(web, monkeypatc
     a, b = ready(web, voice={"id": "gone", "name": "Gone", "kind": "default"}), ready(web)
     make.tune_all()
     assert db.character(a)["doc"]["voice"] == {"id": "v2", "name": "W", "kind": "stand-in"} and db.character(b)["doc"]["voice"]["id"] == "v1" and said == [a]
+
+
+def test_a_voice_description_is_checked_before_it_is_designed(web, monkeypatch):
+    asked = []
+    monkeypatch.setattr(aniwaffle, "design", lambda words, lang: asked.append(words) or ["d1"])
+    monkeypatch.setattr(brief, "write", lambda text: None if "child" in text else "a calm low voice")
+    cid = ready(web)
+    assert web.post(f"/api/characters/{cid}/designs", json={"text": "a child"}).json() == {"code": "voice_refused"} and not asked
+    assert web.post(f"/api/characters/{cid}/designs", json={"text": "low"}).json() == {"drafts": ["d1"]} and asked == ["a calm low voice"]
+    keys(aniwaffle=ALL["aniwaffle"])
+    assert web.post(f"/api/characters/{cid}/designs", json={"text": "low"}).json() == {"code": "key_openai"}
 
 
 def test_voice_must_be_one_this_key_can_use(web, monkeypatch):

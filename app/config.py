@@ -39,6 +39,11 @@ def key(service):
     return get(KEYS[service])
 
 
+def thinking():
+    """OpenAI's own models answer at once when told not to think first. Other services may not know the setting."""
+    return {"reasoning_effort": "none"} if get("OPENAI_MODEL").startswith("gpt-") else {}
+
+
 def save(values):
     """Write settings into .env and leave every other line as it is. Only this user can read the file."""
     with _lock:

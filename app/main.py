@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 
-from . import aniwaffle, checks, config, db, engine, gemini, look, make, seed
+from . import aniwaffle, brief, checks, config, db, engine, gemini, look, make, seed
 
 log = logging.getLogger("web")
 Image.MAX_IMAGE_PIXELS = 60_000_000
@@ -71,6 +71,11 @@ async def upstream_error(_, e):
 async def model_error(_, e):
     log.warning("gemini: %s", e)
     return JSONResponse({"code": "gemini"}, 502)
+
+
+@app.exception_handler(brief.BriefError)
+async def brief_error(_, e):
+    return JSONResponse({"code": "openai"}, 502)
 
 
 def need(*services):
@@ -289,10 +294,11 @@ class Design(BaseModel):
 @app.post("/api/characters/{cid}/designs")
 def design(cid: str, body: Design):
     c = named(cid)
-    brief = look.voice_brief(body.text) if config.key("gemini") else body.text.strip()      # Aniwaffle checks it as well
-    if not brief:
+    need("openai")
+    words = brief.write(body.text)
+    if not words:
         fail(400, "voice_refused")
-    drafts = aniwaffle.design(brief, c["doc"]["lang"])
+    drafts = aniwaffle.design(words, c["doc"]["lang"])
     db.patch(cid, drafts=drafts)
     return {"drafts": drafts}
 

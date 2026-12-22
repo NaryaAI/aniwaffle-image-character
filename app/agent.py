@@ -51,7 +51,7 @@ async def talk(ctx: JobContext):
     session = AgentSession(
         userdata={},
         stt=deepgram.STTv2(api_key=config.key("deepgram"), model=config.get("DEEPGRAM_MODEL"), eager_eot_threshold=.4) if ears else None,
-        llm=openai.LLM(api_key=config.key("openai"), base_url=config.get("OPENAI_BASE_URL"), model=config.get("OPENAI_MODEL"), **({"reasoning_effort": "none"} if config.get("OPENAI_MODEL").startswith("gpt-") else {})),
+        llm=openai.LLM(api_key=config.key("openai"), base_url=config.get("OPENAI_BASE_URL"), model=config.get("OPENAI_MODEL"), **config.thinking()),
         tts=speech.Waffle(api_key=config.key("aniwaffle"), voice=doc["voice"]["id"], model=config.get("ANIWAFFLE_TTS_MODEL"), origin=config.get("ANIWAFFLE_ORIGIN")),
         vad=inference.VAD() if ears else None,
         turn_handling={"turn_detection": "stt" if ears else None},   # Deepgram decides when it is our turn

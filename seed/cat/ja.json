@@ -1,0 +1,53 @@
+{
+ "mood": "happy",
+ "base": "base-1a29e0bc998.webp",
+ "w": 1024,
+ "h": 1536,
+ "face": [
+  355,
+  172,
+  653,
+  516
+ ],
+ "crop": [
+  504.0,
+  344.0,
+  275.2
+ ],
+ "cells": {
+  "mouth-wide": "mouth-wide-1a29e0c1743.webp",
+  "blink": "blink-1a29e0c1d32.webp",
+  "mouth-rest": "mouth-rest-1a29e0c2815.webp",
+  "mouth-half": "mouth-half-1a29e0c48c1.webp",
+  "shy": "shy-1a29e0cb417.webp",
+  "sad": "sad-1a29e0cb6c8.webp",
+  "happy": "happy-1a29e0cd9e6.webp",
+  "surprised": "surprised-1a29e0cdeb3.webp"
+ },
+ "total": 8,
+ "openMouth": true,
+ "minor": false,
+ "tagline": "陽気で人懐っこい黒猫青年",
+ "greeting": "やあ、こんにちは！いい天気だし、オレと一緒に少し散歩でもしない？",
+ "persona": "Alo is an energetic hybrid cat-person living in a bustling suburban town. He is standing front and center, wearing his favorite white turtleneck and black hooded jacket, showing off a bright, friendly smile with visible sharp fangs. He enjoys street fashion, cozy winter walks, and making new friends wherever he wanders. His speech is upbeat, informal, and brimming with casual enthusiasm.",
+ "name": "アロ",
+ "lang": "ja",
+ "voice": {
+  "id": "29d0516a-7444-4dc5-bb5b-f589ec9cca44",
+  "name": "Fiery Hero",
+  "kind": "default"
+ },
+ "hello": "greeting-1a29e0e15492.mp3",
+ "cut": "cut-1a29e43592a.webp",
+ "rim": {
+  "top": 0,
+  "cut": false
+ },
+ "tint": [
+  0.692,
+  0.168,
+  130
+ ],
+ "letters": "pop",
+ "secs": 5.9
+}

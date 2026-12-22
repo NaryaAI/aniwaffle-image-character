@@ -1,0 +1,21 @@
+{
+  "name": "aniwaffle-image-character-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/cherry-bomb-one": "^5.3.1",
+    "@fontsource/dela-gothic-one": "^5.3.1",
+    "@fontsource/kaisei-decol": "^5.3.2",
+    "@fontsource/mochiy-pop-one": "^5.3.1",
+    "@fontsource/mrs-saint-delafield": "^5.3.1",
+    "@fontsource/zen-kaku-gothic-new": "^5.3.2",
+    "livekit-client": "^2.26.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}

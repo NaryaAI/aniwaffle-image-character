@@ -1,0 +1,11 @@
+fastapi==0.168.4
+httpx==0.29.0
+livekit-agents==1.9.6
+livekit-plugins-deepgram==1.9.6
+livekit-plugins-openai==1.9.6
+numpy==2.5.5
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+python-multipart==0.0.37
+uvicorn==0.58.0

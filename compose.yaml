@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    init: true
+    ports:                              # only this computer can reach them
+      - "127.0.0.1:8790:8790"           # the page
+      - "127.0.0.1:7880:7880"           # LiveKit
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
+    env_file:
+      - path: .env                      # optional; the settings page keeps its own copy in the volume
+        required: false
+    volumes:
+      - data:/data
+volumes:
+  data:

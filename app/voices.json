@@ -1,0 +1,119 @@
+[
+ {
+  "id": "a4144ecb-4666-499b-93c8-f9c26c37095a",
+  "name": "Demon King",
+  "gender": "male",
+  "age": "mature",
+  "en": "deep, raspy, menacing, gravelly",
+  "ja": "低くしわがれた威圧的な声",
+  "fits": "Fits powerful villains, evil overlords, and menacing fantasy monsters.",
+  "instead": [
+   "builtin_voice_058",
+   "Reiji"
+  ]
+ },
+ {
+  "id": "29d0516a-7444-4dc5-bb5b-f589ec9cca44",
+  "name": "Fiery Hero",
+  "gender": "male",
+  "age": "young adult",
+  "en": "warm, spirited, friendly, heroic",
+  "ja": "明るく情熱的で温かい",
+  "fits": "Fits an optimistic young protagonist or brave anime hero.",
+  "instead": [
+   "builtin_voice_041",
+   "Yuma"
+  ]
+ },
+ {
+  "id": "3cc7ecea-6655-4f89-94c3-68a8aeb0c9ec",
+  "name": "Forest Witch",
+  "gender": "female",
+  "age": "mature",
+  "en": "gentle, soothing, mysterious, mature",
+  "ja": "穏やかで神秘的な大人の声",
+  "fits": "Fits a wise forest witch, mystical guardian, or soothing maternal mentor.",
+  "instead": [
+   "builtin_voice_069",
+   "Shiho"
+  ]
+ },
+ {
+  "id": "builtin_voice_068",
+  "name": "Kohana",
+  "gender": "female",
+  "age": "young adult",
+  "en": "sweet, gentle, soft and soothing",
+  "ja": "甘く穏やかで優しい",
+  "fits": "Fits a sweet, gentle younger sister or quiet, caring anime girl.",
+  "instead": [
+   "builtin_voice_068",
+   "Kohana"
+  ]
+ },
+ {
+  "id": "builtin_voice_067",
+  "name": "Miharu",
+  "gender": "female",
+  "age": "young adult",
+  "en": "sweet, lively, bright, friendly",
+  "ja": "明るく愛らしく親しみやすい声",
+  "fits": "Fits cheerful anime heroines, playful magical girls, and friendly younger companions.",
+  "instead": [
+   "builtin_voice_067",
+   "Miharu"
+  ]
+ },
+ {
+  "id": "builtin_voice_069",
+  "name": "Shiho",
+  "gender": "female",
+  "age": "young adult",
+  "en": "gentle, soft, warm, calm, soothing",
+  "ja": "優しく穏やかで癒やし系",
+  "fits": "Fits a gentle older sister or supportive companion character.",
+  "instead": [
+   "builtin_voice_069",
+   "Shiho"
+  ]
+ },
+ {
+  "id": "b7a3a202-2e7d-4461-9c06-bf105ef9e44f",
+  "name": "Tavern Keeper",
+  "gender": "male",
+  "age": "elderly",
+  "en": "gravelly, warm, genial, seasoned",
+  "ja": "渋く温厚で親しみやすい",
+  "fits": "Fits a genial tavern master, wise elderly mentor, or veteran shopkeeper.",
+  "instead": [
+   "builtin_voice_054",
+   "Gaku"
+  ]
+ },
+ {
+  "id": "811fb5a2-8c8a-44e3-9f0a-6af47a559b03",
+  "name": "小悪魔 · 01",
+  "gender": "female",
+  "age": "young adult",
+  "en": "playful, mischievous, sweet, teasing",
+  "ja": "小悪魔的でお茶目、甘美な声",
+  "fits": "Suits playful anime imps, mischievous girls, or teasing younger sister characters.",
+  "instead": [
+   "builtin_voice_067",
+   "Miharu"
+  ]
+ },
+ {
+  "id": "db27e7ee-347f-415e-999c-a63bcaf7d050",
+  "name": "気高いお嬢様 · 03",
+  "gender": "female",
+  "age": "young adult",
+  "en": "sweet, refined, gentle and elegant",
+  "ja": "上品で甘く優しい声",
+  "fits": "Fits an affectionate noble young lady or gentle princess.",
+  "instead": [
+   "builtin_voice_068",
+   "Kohana"
+  ]
+ }
+]

@@ -1,0 +1,100 @@
+# Picture Call
+
+[日本語](README.ja.md)
+
+Drop in a picture of a character and talk with them, out loud or by typing. They get a name, a personality and a voice, and their face moves while they speak. Everything runs on your own computer with your own keys.
+
+![The front page: a fox-eared shrine guardian on a poster with a button to talk to her](docs/home-en.webp)
+
+26 ready-made characters are included, in Japanese and English.
+
+## Start
+
+**With Docker** (Linux, macOS, Windows):
+
+```sh
+git clone https://github.com/NaryaAI/aniwaffle-image-character
+cd aniwaffle-image-character
+docker compose up --build
+```
+
+**Without Docker** (Linux, macOS, WSL). You need Python 3.12 or newer and Node.js 20 or newer. On a Mac, also run `brew install livekit`.
+
+```sh
+git clone https://github.com/NaryaAI/aniwaffle-image-character
+cd aniwaffle-image-character
+./run.sh
+```
+
+Then open **http://localhost:8790** and add your keys under **Settings**. The page tries each key and only keeps the ones that work. If you prefer a file, copy `.env.example` to `.env` and fill it in.
+
+## Keys
+
+| Key | What it does | Needed for |
+| --- | --- | --- |
+| [Aniwaffle](https://aniwaffle.com/app/keys) | speaks, and designs new voices | talking |
+| [OpenAI](https://platform.openai.com/api-keys) | thinks of the replies | talking |
+| [Deepgram](https://console.deepgram.com/) | turns your speech into text | talking out loud; without it you can type |
+| [Gemini](https://aistudio.google.com/apikey) | looks at a picture you add and draws the expressions | your own pictures, about $0.30 each |
+
+Without any key you can look around and hear the characters say hello. Each service bills you directly under its own prices.
+
+Keys are stored in `.env` in this folder (with Docker: in the volume), readable only by you, and are sent only to the service they belong to. Git ignores the file. The page never shows a key again, only its last four characters.
+
+## How it works
+
+![During a call: her expression changes with what she says, and you can also type](docs/call.webp)
+
+```
+browser ──── LiveKit server ──── worker (app/agent.py)
+   │         on your computer       ├─ Deepgram Flux   hears you and knows when you are done
+   │                                ├─ OpenAI          writes the reply, with tags such as [happy]…[/happy]
+   │                                └─ Aniwaffle       speaks it, sentence by sentence
+   └──────── page server (app/main.py)
+                └─ Gemini  reads an added picture; draws blinks, mouth shapes and moods
+```
+
+- `python -m app` starts all three parts and stops them together.
+- `app/speech.py` connects Aniwaffle's streaming speech API to [LiveKit Agents](https://github.com/livekit/agents). It is one small file, so you can reuse it in your own agent.
+- The same tags steer voice and face: the page changes the expression when a tag arrives with the sound.
+- The mouth follows the loudness of the voice. Expressions are drawn once per character and then only blended in the browser, so talking costs no drawing.
+- Pictures and characters are kept in `data/`.
+
+## Settings in `.env`
+
+| Name | Default |
+| --- | --- |
+| `OPENAI_MODEL` | `gpt-6-luna` |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1`; any service with the same API should do |
+| `DEEPGRAM_MODEL` | `flux-general-multi-v1.5` |
+| `ANIWAFFLE_TTS_MODEL` | `waffle:0.1-preview` |
+
+Set these in the shell instead: `PORT` (8790), `LIVEKIT_PORT` (7880; the next three ports are used too), `LOG_LEVEL=INFO` to see each reply and where its time went, and `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` to use a LiveKit server you already have.
+
+## When something does not work
+
+- **"Port … is in use"**: the app is already running, or something else uses the port. Choose others with `PORT` and `LIVEKIT_PORT`.
+- **The call does not connect in Firefox with Docker on a Mac or Windows**: Firefox does not use the address Docker offers there. Use another browser, or start the app without Docker.
+- **The microphone is blocked**: open the page as `http://localhost:8790`. Browsers allow the microphone only there or over HTTPS.
+- **The app is meant for one person on one computer.** It has no login and only answers to `localhost`. Do not put it on the internet as it is.
+
+## Rules for pictures
+
+Only drawn or rendered characters. Photos of real people, likenesses of public figures, nudity and gore are refused. Characters who look young are kept innocent and friendly. Please use only pictures you made or may use.
+
+Conversations are for a general audience. The characters say they are an AI when sincerely asked.
+
+## Tests
+
+```sh
+.venv/bin/python -m pip install pytest
+.venv/bin/python -m pytest tests
+```
+
+They need no keys: small stand-ins answer for the services. One test makes a whole typed call through the real LiveKit server.
+
+## Licence
+
+The code and the characters in `seed/` are under the [MIT licence](LICENSE). The characters were drawn with an image model for this project.
+
+Other parts keep their own licences: [LiveKit](https://github.com/livekit) (Apache-2.0), the cut-out model from [anime-segmentation](https://github.com/SkyTNT/anime-segmentation) (Apache-2.0, downloaded at the first start), and the fonts (SIL Open Font License). What the services produce is covered by their terms. Some Aniwaffle voices do not allow commercial use; the API says so for each voice (`commercial_use`).

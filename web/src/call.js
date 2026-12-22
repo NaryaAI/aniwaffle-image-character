@@ -23,7 +23,7 @@ export class Call {
     if (this.over) return;
     this.live = true; this.from = this.heard = performance.now(); this.watch = setInterval(() => this.tick(), 500); this.on('state', 'live');
     // The recorded greeting may still be playing; the microphone opens when it is done, so the character does not hear itself.
-    if (!typing) { await hold; if (!this.over && !this.muted) await this.room.localParticipant.setMicrophoneEnabled(true).catch(() => this.finish('mic')); }
+    if (!typing) { await hold; this.greeted = true; if (!this.over && !this.muted) await this.room.localParticipant.setMicrophoneEnabled(true).catch(() => this.finish('mic')); }
   }
 
   async join(typing, patience) {
@@ -100,7 +100,7 @@ export class Call {
     if (on) this.spokeAt = performance.now(); else this.rest = setTimeout(() => this.on('mood', 'neutral'), 1300);
   }
 
-  mute(on) { this.muted = on; return this.room?.localParticipant.setMicrophoneEnabled(!on); }
+  mute(on) { this.muted = on; if (this.greeted) return this.room?.localParticipant.setMicrophoneEnabled(!on); }
   type(text) { this.heard = performance.now(); this.spoke(); return this.room.localParticipant.sendText(text, { topic: 'lk.chat' }); }
 
   finish(why, silent) {

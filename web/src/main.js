@@ -258,7 +258,7 @@ async function room(id) {
     // Until the character can speak, and after a call, the big line belongs to us; otherwise it is theirs.
     let ours = '', now = '';
     if (state === 'connecting') now = t('connecting'); else if (state === 'reconnecting') now = t('reconnecting');
-    else if (state === 'live') now = typing ? '' : t('listening');
+    else if (state === 'live') now = typing ? '' : t(muted ? 'muted' : saying ? 'hello_first' : 'listening');   // the microphone is closed until they have said hello
     else if (note) ours = t(note); else if (why) ours = over(why);
     else if (c.status === 'failed') ours = problem('failed');
     else if (c.status === 'choose') ours = t('choose'); else if (c.status === 'queued' && c.ahead) ours = t('queued'); else if (c.status === 'looking' || c.status === 'queued') ours = t(c.name ? 'meeting' : 'looking');

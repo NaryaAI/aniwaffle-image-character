@@ -18,7 +18,8 @@ from . import config, db
 
 COOKIE, COOKIE_DAYS = "visitor", 30
 KEEP_DAYS = 7                                             # characters visitors made
-CALLS, CALLS_EACH, MINUTES = int(os.environ.get("SITE_CALLS") or 6), 2, 15      # at the same time, per visitor, and how long one lasts
+CALLS, CALLS_EACH = int(os.environ.get("SITE_CALLS") or 6), 2      # at the same time, and per visitor
+MINUTES = int(os.environ.get("SITE_CALL_MINUTES") or 5)           # how long one call may last
 A_DAY = int(os.environ.get("SITE_MINUTES") or 600)            # all calls of a day (UTC) together: the LiveKit bill is the site's own
 RATES = {"upload": (10, 86400), "check": (20, 3600), "voice": (40, 3600), "call": (40, 3600)}      # per address: how many in how many seconds
 _lock, _seen, _calls = threading.Lock(), defaultdict(deque), {}

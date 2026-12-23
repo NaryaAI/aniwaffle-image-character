@@ -52,7 +52,7 @@ cd aniwaffle-mezame
 
 同じアプリを、訪問者がそれぞれ自分の鍵を使う公開サイトとしても動かせます。`SITE_HOST`（ドメイン）、`SECRET_KEY`（長いランダムな文字列）、そしてブラウザから届く LiveKit サーバーの `LIVEKIT_URL`、`LIVEKIT_API_KEY`、`LIVEKIT_API_SECRET` を設定してください。
 
-訪問者の鍵は暗号化され、その人のブラウザの Cookie にだけ保存されます。サーバーには保存しません。作ったキャラクターは本人にしか見えず、7日後に消えます。通話は1回15分までです。詳しくは [English README](README.md#as-a-website-for-other-people) をご覧ください。
+訪問者の鍵は暗号化され、その人のブラウザの Cookie にだけ保存されます。サーバーには保存しません。作ったキャラクターは本人にしか見えず、7日後に消えます。通話は1回5分までです（変更できます）。詳しくは [English README](README.md#as-a-website-for-other-people) をご覧ください。
 
 ## 絵のルール
 

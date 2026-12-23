@@ -34,7 +34,7 @@ const T = {
     keys_stay_site: 'Your keys are encrypted and kept in this browser for 30 days. We do not store them. They pass through our server while you talk or make something, and each one only goes to the service it belongs to. Best use separate keys with a low spending limit.',
     key_model_site: 'The key works, but it cannot use the OpenAI model this site needs.', e_failed_site: 'That did not work. Please try again.',
     e_starting_site: 'The site is just starting. Try again in a few seconds.',
-    forget: 'Remove my keys', forgotten: 'Removed from this browser.', run_it: 'Run it on your own computer', source: 'Source code', over_time: 'Calls last up to 15 minutes. You can call again right away.',
+    forget: 'Remove my keys', forgotten: 'Removed from this browser.', run_it: 'Run it on your own computer', source: 'Source code', over_time: 'That was the longest a call can be here. You can call again right away.',
     e_today: 'Everyone together has used up today\'s talking time on this site. Come back tomorrow, or run the app on your own computer.', e_busy: 'All lines are taken right now. Please try again in a few minutes.', e_limit: 'That was a lot in a short time. Please try again later.',
   },
   ja: {
@@ -71,7 +71,7 @@ const T = {
     keys_stay_site: '鍵は暗号化して、このブラウザに30日間だけ保存します。このサイトには保存しません。会話や作成のあいだだけサーバーを通り、それぞれのサービスにだけ送られます。利用額の上限を低くした専用の鍵がおすすめです。',
     key_model_site: '鍵は使えますが、このサイトに必要な OpenAI のモデルを利用できません。', e_failed_site: 'うまくいきませんでした。もう一度お試しください。',
     e_starting_site: 'サイトを起動しています。数秒後にもう一度お試しください。',
-    forget: '鍵を消す', forgotten: 'このブラウザから消しました。', run_it: '自分のパソコンで動かす', source: 'ソースコード', over_time: '1回の通話は15分までです。すぐにまた話せます。',
+    forget: '鍵を消す', forgotten: 'このブラウザから消しました。', run_it: '自分のパソコンで動かす', source: 'ソースコード', over_time: '1回の通話時間の上限になりました。すぐにまた話せます。',
     e_today: '今日このサイトで話せる時間は終わりました。明日また来るか、自分のパソコンで動かしてください。', e_busy: 'いま満員です。数分後にもう一度お試しください。', e_limit: '短い時間に何度も使われました。しばらくしてからお試しください。',
   },
 };

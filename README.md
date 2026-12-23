@@ -88,13 +88,14 @@ The same app can run as a public website where every visitor brings their own ke
 | `SECRET_KEY` | any long random text; it encrypts the visitors' cookies |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | a LiveKit server that browsers can reach, for example a [LiveKit Cloud](https://livekit.io/cloud) project |
 | `SITE_CALLS` | how many calls may run at the same time (6) |
+| `SITE_CALL_MINUTES` | how long one call may last (5) |
 | `SITE_MINUTES` | how many minutes all calls of a day may last together (600), because LiveKit bills them to you |
 
 It needs HTTPS in front, a volume at `/data`, and 1 CPU with 2 GB of memory for six calls. `/healthz` answers when it is up.
 
 - A visitor's keys are encrypted into a cookie that only this server can read, and which scripts on the page cannot. The server holds them in memory while it makes a character or connects a call. It never writes them down, and it never uses keys of its own for visitors.
 - Visitors see the ready-made characters and their own, nobody else's. Their characters are deleted after 7 days.
-- A call ends after 15 minutes. Uploads, key checks, voices and calls are limited per address (`app/visitors.py`).
+- Calls end when their time is up. Uploads, key checks, voices and calls are limited per address (`app/visitors.py`).
 
 ## Rules for pictures
 

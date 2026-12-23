@@ -190,9 +190,8 @@ def me(lang: str = "ja"):
 
 @app.get("/api/characters/{cid}")
 def read(cid: str):
-    c = character(cid)
-    make.go_on(c)
-    return view(c)
+    make.go_on(character(cid))
+    return view(character(cid))
 
 
 @app.get("/media/{cid}/{name}")
@@ -431,14 +430,6 @@ def hang_up(code: str, req: Request):
 @app.get("/healthz")
 def health():
     return {"ok": db.one("select 1 ok")["ok"] == 1}
-
-
-@app.post("/api/characters/{cid}/spoke")
-def spoke(cid: str):
-    """Somebody really talks to them: worth drawing every expression."""
-    if config.key("gemini"):
-        make.want(character(cid)["id"], make.ALL)
-    return {"ok": True}
 
 
 # ---- pages ----

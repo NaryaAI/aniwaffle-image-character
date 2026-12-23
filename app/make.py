@@ -1,8 +1,7 @@
 """From a picture to a character that can be talked to, and then to one whose face moves.
 
 Two lines of work: meeting a character (screening, personality, greeting; seconds) never waits for drawing one
-(all face states; half a minute), so the greeting is heard quickly even while other pictures are being drawn.
-Drawing is what costs money: everyone gets what speaking needs, and the moods wait until somebody really talks to them.
+(all face states at the same time; half a minute). The page shows who they are in between, and lets them talk once they are drawn.
 """
 import logging
 import queue
@@ -36,7 +35,6 @@ _closer, _pool = {}, config.Pool(12, "closer")   # character -> the exact look a
 _cuts, _cutter = {}, config.Pool(1, "cutter")     # character -> its cut-out, made one at a time
 FACES = ["happy", "surprised", "shy", "sad"]
 TRIES = 3
-TALK, ALL = 1, 2                # how much of the face is wanted: blink and mouth, or the moods as well
 _drawing = set()
 
 
@@ -168,13 +166,9 @@ def meet(cid):
             db.patch(cid, an=an, face=an["face"], crop=face.crop_box(an), minor=young, openMouth=bool(an["mouth"] and an["mouth_is_open"]), **info)
         _pool.submit(quietly, stand, cid)
         greet(cid)
-    with db.lock:
-        c = db.character(cid)
-        if not c:
-            return
-        db.patch(cid, "met", want=max(TALK, c["doc"].get("want", 0)))
-    log.info("%s met after %.1fs", cid, time.time() - t0)
-    to_draw.put(cid)
+    if db.patch(cid, "met"):
+        log.info("%s met after %.1fs", cid, time.time() - t0)
+        to_draw.put(cid)
 
 
 def overlap(a, b):
@@ -205,52 +199,32 @@ def look_closer(cid):
     return True
 
 
-def want(cid, level):
-    with db.lock:
-        c = db.character(cid)
-        if not c or c["status"] not in ("queued", "looking", "met", "drawing") or c["doc"].get("want", 0) >= level:
-            return
-        db.patch(cid, want=level)
-        if c["status"] in ("met", "drawing"):   # otherwise meet() puts it in line when it is done
-            to_draw.put(cid)
-
-
 def draw(cid):
-    """Look closer once, then draw as much as is wanted. One worker per character; it checks for more before it stops."""
+    """Look closer once, then draw what is still missing."""
     with db.lock:
         c = db.character(cid)
         if not c or c["status"] not in ("met", "drawing") or cid in _drawing:
             return
         _drawing.add(cid)
     try:
-        if not look_closer(cid):
+        if not look_closer(cid) or not (doc := db.patch(cid, "drawing")):   # in this order: looking closer moves the boxes
             return
-        while True:
-            with db.lock:
-                c = db.character(cid)
-                level, drawn = (c["doc"].get("want", ALL), c["doc"].get("drawn", 0)) if c else (0, 0)   # read after look_closer(): it moves the boxes
-                if level <= drawn:
-                    _drawing.discard(cid)
-                    return
-                db.patch(cid, "drawing")
-            t0 = time.time()
-            with config.Pool(8) as ex:
-                draw_all(cid, picture(cid), c["doc"]["an"], ex, drawn, level)
-            db.patch(cid, "ready" if level == ALL else "met", drawn=level)
-            log.info("%s drawn to level %d after %.1fs", cid, level, time.time() - t0)
+        t0 = time.time()
+        with config.Pool(8) as ex:              # one worker for each state of the face
+            draw_all(cid, picture(cid), doc["an"], ex)
+        db.patch(cid, "ready")
+        log.info("%s drawn after %.1fs", cid, time.time() - t0)
     finally:
         _drawing.discard(cid)
 
 
-def draw_all(cid, im, an, ex, drawn, level):
+def draw_all(cid, im, an, ex):
     doc = db.character(cid)["doc"]
     done, shut = doc.get("cells", {}), doc.get("shut", False)
     base = face.crop(im, an)
     eyes = an["eye_on_image_left"] or an["eye_on_image_right"]
-    todo = []
-    if drawn < TALK:
-        todo += (["blink"] if eyes else []) + (["mouth-half", "mouth-wide"] if an["mouth"] else []) + (["mouth-closed"] if an["mouth"] and an["mouth_is_open"] else [])
-    if level == ALL and not shut:
+    todo = (["blink"] if eyes else []) + (["mouth-half", "mouth-wide"] if an["mouth"] else []) + (["mouth-closed"] if an["mouth"] and an["mouth_is_open"] else [])
+    if not shut:
         todo += ["surprised"] if an["is_animal_face"] else FACES
     todo = [s for s in todo if (s if s != "mouth-closed" else "mouth-rest") not in done]
     db.patch(cid, total=len(todo) + len(done))
@@ -359,9 +333,13 @@ UNFINISHED = ("queued", "looking", "met", "drawing")
 
 
 def go_on(c):
-    """Pick up a character that a restart interrupted."""
-    if c["status"] in UNFINISHED and c["id"] not in known and config.key("gemini"):
-        (to_draw if c["status"] in ("met", "drawing") else to_meet).put(c["id"])
+    """Pick up a character that a restart interrupted. Without a key for drawing, somebody who can speak already is left as they are."""
+    if c["status"] in UNFINISHED and c["id"] not in known:
+        met = c["status"] in ("met", "drawing")
+        if config.key("gemini"):
+            (to_draw if met else to_meet).put(c["id"])
+        elif met:
+            db.patch(c["id"], "ready")
 
 
 def sweep():

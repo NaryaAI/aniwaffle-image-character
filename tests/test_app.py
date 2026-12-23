@@ -240,30 +240,26 @@ def pencil(monkeypatch):
 EYES = {"eye_on_image_left": [1, 1, 2, 2], "eye_on_image_right": None, "mouth": [1, 1, 2, 2], "mouth_is_open": False, "eyes_are_open": True, "is_animal_face": False}
 
 
-def test_moods_are_drawn_only_once_somebody_talks(web, pencil):
-    cid = ready(web, an=EYES, want=make.TALK)
-    db.patch(cid, "met")
+def test_drawing_goes_on_where_a_restart_stopped_it(web, pencil):
+    cid = ready(web, an=EYES)
+    db.patch(cid, "drawing", cells=dict.fromkeys(["blink", "mouth-rest", "mouth-half", "mouth-wide"], "x.webp"))
     make.draw(cid)
-    assert sorted(pencil) == ["blink", "mouth-half", "mouth-wide"] and db.character(cid)["status"] == "met"
-    pencil.clear()
-    web.post(f"/api/characters/{cid}/spoke")
-    make.draw(make.to_draw.get())
     c = db.character(cid)
     assert sorted(pencil) == sorted(make.FACES) and c["status"] == "ready" and len(c["doc"]["cells"]) == 8
-    web.post(f"/api/characters/{cid}/spoke")
-    assert make.to_draw.empty()
+    make.draw(cid)
+    assert len(pencil) == 4
 
 
-def test_meeting_leads_to_drawing_and_talking_early_is_remembered(web, pencil, monkeypatch):
+def test_every_expression_is_drawn_as_soon_as_they_have_met(web, pencil, monkeypatch):
     monkeypatch.setattr(make.look, "screen", lambda im, model=None: (None, [{**EYES, "face": [1, 1, 9, 9], "looks_under_18": False}]))
     monkeypatch.setattr(make, "introduce", lambda *a: {k: DOC[k] for k in ("name", "persona", "greeting", "mood", "voice")})
     monkeypatch.setattr(make.face, "crop_box", lambda an: [5, 5, 5])
-    monkeypatch.setattr(make, "greet", lambda cid: make.want(cid, make.ALL))     # they talk before the greeting is recorded
+    monkeypatch.setattr(make, "greet", lambda cid: None)
     cid = send(web).json()["id"]
     make.meet(cid)
     assert make.to_draw.get() == cid and make.to_draw.empty()
     make.draw(cid)
-    assert len(pencil) == 7 and db.character(cid)["status"] == "ready"
+    assert sorted(pencil) == sorted(["blink", "mouth-half", "mouth-wide", *make.FACES]) and db.character(cid)["status"] == "ready"
 
 
 # ---- the poster ----

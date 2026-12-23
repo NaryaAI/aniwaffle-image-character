@@ -63,7 +63,7 @@ function board(level, onplay) {
     moods(c, waiting = false) {     // one tile per drawn expression; empty tiles for the ones being drawn
       const list = c ? MOODS.filter(m => c.cells?.[m] || waiting) : [], is = list.map(m => m + (c.cells?.[m] ?? '')).join() + (c?.id ?? '');
       if (is === tiles) return; tiles = is; const was = faces.children.length;
-      faces.replaceChildren(...list.map((m, i) => h('li', {}, c.cells[m] ? h('button', { 'aria-label': t('mood_' + m), title: t('mood_' + m), 'aria-pressed': 'false', style: `animation-delay:${was ? 0 : 250 + i * 70}ms`, onclick: e => b.pull(m, e.currentTarget) }, face(c, m)) : h('span', { class: 'soon' }))));
+      faces.replaceChildren(...list.map((m, i) => h('li', {}, c.cells?.[m] ? h('button', { 'aria-label': t('mood_' + m), title: t('mood_' + m), 'aria-pressed': 'false', style: `animation-delay:${was ? 0 : 250 + i * 70}ms`, onclick: e => b.pull(m, e.currentTarget) }, face(c, m)) : h('span', { class: 'soon' }))));
     },
     pull(m, tile) {                 // make that face for a moment
       b.onpull?.(); clearTimeout(back); const on = tile.getAttribute('aria-pressed') === 'true'; for (const x of faces.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === tile && !on));
@@ -206,17 +206,17 @@ async function room(id) {
       return;
     }
     if (b.whole) { b.whole.replaceWith(b.win); b.whole = null; }
-    b.win.classList.toggle('wait', !c.hello && c.status !== 'failed');
+    b.win.classList.toggle('wait', drawing());
     if (!b.actor) b.enter(c, { zoom: fresh ? 0 : 1, risen: stage && c.cut && stage.ready(c) ? 1 : 0 });
-    b.know(c); b.moods(c, drawing() && !!(call?.met || MOODS.some(m => c.cells?.[m]))); b.play.el.hidden = !c.hello;
+    b.know(c); b.moods(c, drawing() && !!c.hello); b.play.el.hidden = !c.hello || drawing();
   }
   function beat() {
-    if (!c?.hello) return;
+    if (!c?.hello || drawing()) return;
     if (call && (state === 'live' || state === 'reconnecting') && !clip.playing) b.play.set({ label: t('talking'), at: call.seconds, live: true });
     else b.play.set({ label: state === 'connecting' ? t('connecting') : t('greeting'), at: clip.at, of: c.secs, playing: clip.playing, live: !!call });
   }
   function hello(force) {
-    if (!c.hello || !force && (greeted || !unlocked())) return null;
+    if (!c.hello || drawing() || !force && (greeted || !unlocked())) return null;
     greeted = performance.now(); why = note = ''; b.actor?.setMood(c.mood); say(c.greeting); render();
     const mine = saying = (async () => {
       try { await clip.play(`/media/${id}/${c.hello}`); } catch { greeted = 0; }
@@ -248,41 +248,46 @@ async function room(id) {
   }
 
   const over = why => { const [, of] = why.split('service_'); return of ? t('over_service', { s: SERVICE[of] ?? '?' }) : T_OVER.includes(why) ? t('over_' + why) : problem(why); };
-  const drawing = () => ['queued', 'looking', 'drawing'].includes(c.status) || c.status === 'met' && !c.total;   // met without a total: just about to be drawn
+  // Nobody wants to talk to a still picture: the hello and the call wait until the whole face is drawn.
+  const drawing = () => ['queued', 'looking', 'met', 'drawing'].includes(c.status);
+  // Buttons and the text field are replaced only when others are due: this runs every second while pictures arrive, and a new field would lose the cursor.
+  const swap = (el, due, make) => { if (el.dataset.of !== due) { el.dataset.of = due; el.replaceChildren(...make().filter(Boolean)); } };
   function render() {
     if (gone) return;
-    const busy = drawing(), ok = !!c.hello && c.status !== 'failed', own = !c.example;
+    const busy = drawing(), ok = !!c.hello && !busy && c.status !== 'failed', own = !c.example;
     name.textContent = c.name ?? t('unknown'); document.title = c.name ? `${c.name} · ${t('name')}` : t('name');
-    const news = busy && c.total && c.hello ? t('drawing', { a: Object.keys(c.cells ?? {}).length, b: c.total }) : c.name ? '' : t('unknown_p');
-    status.textContent = news || (c.tagline ?? ''); status.classList.toggle('tag', !news);
+    status.textContent = c.name ? c.tagline ?? '' : t('unknown_p'); status.classList.toggle('tag', !!c.name);
     // Until the character can speak, and after a call, the big line belongs to us; otherwise it is theirs.
     let ours = '', now = '';
     if (state === 'connecting') now = t('connecting'); else if (state === 'reconnecting') now = t('reconnecting');
     else if (state === 'live') now = typing ? '' : t(muted ? 'muted' : saying ? 'hello_first' : 'listening');   // the microphone is closed until they have said hello
     else if (note) ours = t(note); else if (why) ours = over(why);
     else if (c.status === 'failed') ours = problem('failed');
-    else if (c.status === 'choose') ours = t('choose'); else if (c.status === 'queued' && c.ahead) ours = t('queued'); else if (c.status === 'looking' || c.status === 'queued') ours = t(c.name ? 'meeting' : 'looking');
+    else if (c.status === 'choose') ours = t('choose'); else if (c.status === 'queued' && c.ahead) ours = t('queued');
+    else if (busy) ours = c.total ? t('drawing', { a: Object.keys(c.cells ?? {}).length, b: c.total }) : t(c.name ? 'meeting' : 'looking');
     if (ours) say(ours, 'ours'); else if (line.classList.contains('ours')) line.textContent = '';
-    act.replaceChildren(...(state === 'live' || state === 'reconnecting' ? [
+    const on = state === 'live' || state === 'reconnecting', due = [on || state, typing, muted, ok, busy, c.status === 'failed', note, why, c.name].join('|');
+    swap(act, due, () => on ? [
       typing ? null : btn('plain', t(muted ? 'unmute' : 'mute'), () => { muted = !muted; call.mute(muted); render(); }, { 'aria-pressed': String(muted) }),
       btn('stop', t('hang'), () => { clip.stop(); call.finish('hung_up'); }),
     ] : state === 'connecting' ? [btn('stop', t('cancel'), () => { const x = call; clip.stop(); if (x) x.finish('hung_up'); else { state = 'idle'; render(); } })]
       : c.status === 'failed' ? [btn('main', t('retry'), async () => { unlock(); try { c = await api(`/characters/${id}/retry`, null, 'POST'); update(); poll(); } catch (e) { toast(problem(e.code)); } })]
-      : ok ? [note === 'nodeepgram' ? btn('main', t('set_keys'), () => go('/settings', { need: true })) : btn('main', t(why ? 'again_call' : 'talk', { n: c.name }), () => dial()), note ? btn('plain', t('type_call'), () => dial(true)) : /^service_|^aniwaffle/.test(why) ? btn('plain', t('settings'), () => go('/settings')) : null] : []).filter(Boolean));
+      : ok ? [note === 'nodeepgram' ? btn('main', t('set_keys'), () => go('/settings', { need: true })) : btn('main', t(why ? 'again_call' : 'talk', { n: c.name }), () => dial()), note ? btn('plain', t('type_call'), () => dial(true)) : /^service_|^aniwaffle/.test(why) ? btn('plain', t('settings'), () => go('/settings')) : null]
+      : busy && c.name ? [btn('main', t('talk', { n: c.name }), null, { disabled: true })] : []);
     if (!line.textContent && !clip.playing && !call && !why && ok && state === 'idle') say(c.greeting);
-    more.replaceChildren(...(state === 'live' ? [typeBox] : ok && state === 'idle' ? [note ? null : btn('link', t('type_call'), () => dial(true)), btn('link', t('voice'), () => voices()), own ? btn('link', t('del'), () => del()) : btn('link', t('make'), () => { spot = 0; go('/'); })].filter(Boolean) : c.status === 'failed' && own ? [btn('link', t('del'), () => del())] : []));
+    swap(more, on ? 'type' : due, () => on ? [typeBox] : ok && state === 'idle' ? [note ? null : btn('link', t('type_call'), () => dial(true)), btn('link', t('voice'), () => voices()), own ? btn('link', t('del'), () => del()) : btn('link', t('make'), () => { spot = 0; go('/'); })] : (c.status === 'failed' || busy && c.name) && own ? [btn('link', t('del'), () => del())] : []);
     foot.textContent = [now, !stage ? t('nogl') : ''].filter(Boolean).join(' · ');
     foot.classList.toggle('strong', state !== 'idle'); beat();
   }
   const text = h('input', { type: 'text', maxlength: '500', placeholder: t('write'), 'aria-label': t('write'), enterkeyhint: 'send' });
-  const typeBox = h('form', { class: 'type', onsubmit: async e => { e.preventDefault(); const v = text.value.trim(); if (!v || !call) return; text.value = ''; say(v, 'user'); try { await call.type(v); } catch { toast(problem('network')); } } }, text, h('button', { class: 'plain' }, t('send')));
+  const typeBox = h('form', { class: 'type', onsubmit: async e => { e.preventDefault(); const v = text.value.trim(); if (!v || !call) return; text.value = ''; say(v, 'user'); try { await call.type(v); } catch { text.value ||= v; toast(problem('network')); } } }, text, h('button', { class: 'plain' }, t('send')));
 
   function update() { hang(); if (gone) return; render(); hello(false); }
   async function poll() {
     clearTimeout(timer); if (gone) return;
     try { const n = await api('/characters/' + id); if (gone) return; c = n; update(); }
     catch (e) { if (e.status === 404) return alone(problem('not_found'), t('to_people')); }
-    if (!gone && drawing()) timer = setTimeout(poll, 1000); else if (!gone && (call && c.status === 'met' || !c.tint && c.hello)) timer = setTimeout(poll, 1500);
+    if (!gone && drawing()) timer = setTimeout(poll, 1000); else if (!gone && !c.tint && c.hello) timer = setTimeout(poll, 1500);
   }
 
   // ---- sheets ----
@@ -326,7 +331,7 @@ async function room(id) {
   }
 
   try { c = await api('/characters/' + id); } catch (e) { return e.status === 404 ? alone(problem('not_found'), t('to_people')) : (clearInterval(pulse), alone(problem(e.code), t('to_people'))); }
-  table(b.el); const ring = history.state?.dial; if (history.state) history.replaceState(null, ''); update(); poll(); if (ring && c.hello) dial();
+  table(b.el); const ring = history.state?.dial; if (history.state) history.replaceState(null, ''); update(); poll(); if (ring && c.hello && !drawing()) dial();
 }
 
 // ---- the keys ----

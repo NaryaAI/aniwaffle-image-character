@@ -61,7 +61,7 @@ export class Call {
   // The visitor's own words, as understood so far. Every update is a new stream with the whole sentence.
   async theyHeard(reader) {
     const text = (await reader.readAll()).trim(); if (!text || this.over) return;
-    this.heard = performance.now(); this.spoke(); if (!this.speaking) this.on('line', { who: 'user', text });
+    this.heard = performance.now(); if (!this.speaking) this.on('line', { who: 'user', text });
   }
 
   // The character's words, arriving at the speed of the voice.
@@ -73,9 +73,6 @@ export class Call {
       const text = all.replace(TAG, '').replace(OPEN, '').trim(); if (text) this.on('line', { who: 'agent', text });
     }
   }
-
-  // The visitor has said something: from here on the server draws every expression.
-  spoke() { if (!this.met) { this.met = true; fetch(`/api/characters/${this.char.id}/spoke`, { method: 'POST' }).catch(() => {}); } }
 
   get seconds() { return this.from ? (performance.now() - this.from) / 1000 : 0; }
   tick() { const now = performance.now(); if (this.speaking) this.heard = now; else if (now - this.heard > IDLE) this.finish('idle'); }
@@ -103,7 +100,7 @@ export class Call {
   }
 
   mute(on) { this.muted = on; if (this.greeted) return this.room?.localParticipant.setMicrophoneEnabled(!on); }
-  type(text) { this.heard = performance.now(); this.spoke(); return this.room.localParticipant.sendText(text, { topic: 'lk.chat' }); }
+  type(text) { this.heard = performance.now(); return this.room.localParticipant.sendText(text, { topic: 'lk.chat' }); }
 
   finish(why, silent) {
     if (this.over) return;

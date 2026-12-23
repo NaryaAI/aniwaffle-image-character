@@ -1,6 +1,6 @@
 const T = {
   en: {
-    name: 'Aniwaffle Mezame', short: 'Mezame', title: 'Wake up\na picture.', lead: 'Drop in a character. About ten seconds later they say hello, and you can talk to them.',
+    name: 'Aniwaffle Mezame', short: 'Mezame', title: 'Wake up\na picture.', lead: 'Drop in a character. About half a minute later they wake up and say hello, and you can talk to them.',
     nav_people: 'Characters', nav_how: 'How it works', nav_mine: 'Yours', other: '日本語', other_lang: 'ja',
     pick: 'Use your own picture', formats: 'Illustrations, game and 3D characters. No photos of real people.',
     
@@ -11,8 +11,8 @@ const T = {
     who: 'WHO?', unknown: '???', unknown_p: 'They will tell you in a moment', drop: 'DROP', b1: 'What are you up to?', b2: 'Watching the rain. Want to join me?',
     s1: 'Drop in a picture', s1p: 'An illustration, a game character, a 3D render. One clear face is enough.', s2: 'They find their voice', s2p: 'They get a personality, a voice and a first hello. You can design another voice in your own words.', s3: 'Just talk', s3p: 'Speak or type in your language. Their face moves along with what they say.', s4: 'Make them yours', s4p: 'Everything runs on your computer with your own keys. Change voices, add characters, change the code.',
     rules: 'Drawn and rendered characters only, no photos of real people. Pictures, characters and keys stay on this computer; only what each service needs is sent to it.', voices_by: 'Voices by Aniwaffle', 
-    looking: 'Looking at the picture…', meeting: 'Getting to know them. They will say hello in a moment…', queued: 'A few others are ahead of you…', choose: 'There are several people here. Tap the one you want to talk to.',
-    drawing: 'You can start talking. Expressions are still being drawn, {a} of {b}', connecting: 'Connecting…', reconnecting: 'The connection dropped. Reconnecting…',
+    looking: 'Looking at the picture…', meeting: 'Getting to know them…', queued: 'A few others are ahead of you…', choose: 'There are several people here. Tap the one you want to talk to.',
+    drawing: 'Waking up soon. Drawing the expressions, {a} of {b}', connecting: 'Connecting…', reconnecting: 'The connection dropped. Reconnecting…',
     listening: 'Just speak', hello_first: 'You can talk after their hello', muted: 'You are muted', mute: 'Mute', unmute: 'Unmute', hang: 'Hang up', send: 'Send', write: 'Or type something…', 
     voice: 'Voice', del: 'Delete', close: 'Close', use: 'Use this', using: 'In use', play: 'Play', stop: 'Stop',
     voices: 'Ready-made voices', design: 'Design a new voice', design_hint: 'Describe it in your own words: age, pitch, tone, personality…', design_go: 'Make three candidates', designing: 'Designing the voice, about 10 seconds…', candidate: 'Candidate {n}', saving: 'Switching to the new voice, about 10 seconds…', designed: 'Designed for them',
@@ -38,7 +38,7 @@ const T = {
     e_today: 'Everyone together has used up today\'s talking time on this site. Come back tomorrow, or run the app on your own computer.', e_busy: 'All lines are taken right now. Please try again in a few minutes.', e_limit: 'That was a lot in a short time. Please try again later.',
   },
   ja: {
-    name: 'Aniwaffle Mezame', short: 'Mezame', title: '絵が、\n目を覚ます。', lead: 'キャラクターの絵を入れると、10秒ほどであいさつしてくれます。そのまま声で話せます。',
+    name: 'Aniwaffle Mezame', short: 'Mezame', title: '絵が、\n目を覚ます。', lead: 'キャラクターの絵を入れると、30秒ほどで目を覚まして、あいさつしてくれます。そのまま声で話せます。',
     nav_people: 'キャラクター', nav_how: '使い方', nav_mine: 'あなたの', other: 'English', other_lang: 'en',
     pick: '自分の絵で話す', formats: 'イラスト、ゲームや3Dのキャラクターに対応。実在の人の写真は使えません。',
     
@@ -49,8 +49,8 @@ const T = {
     who: 'だれ？', unknown: '？？？', unknown_p: 'もうすぐ名前がわかります', drop: 'ここに', b1: 'いま、なにしてるの？', b2: '雨をながめてたの。いっしょにどう？',
     s1: '絵を入れる', s1p: 'イラスト、ゲームのキャラクター、3D。顔がはっきり見えれば一枚で大丈夫。', s2: '声が生まれる', s2p: '性格と声が決まり、最初のあいさつをしてくれます。声は言葉で自由にデザインし直せます。', s3: 'そのまま話す', s3p: '声でも文字でも、いつもの言葉でどうぞ。話に合わせて表情も動きます。', s4: 'ずっと手元に', s4p: 'あなたのパソコンと、あなたの鍵で動きます。声を変えるのも、キャラクターを増やすのも自由です。',
     rules: '描かれた、または3Dで作られたキャラクターだけ使えます。実在の人の写真は使えません。絵もキャラクターも鍵もこのパソコンに保存され、各サービスには必要な分だけが送られます。', voices_by: '声：Aniwaffle', 
-    looking: '絵を見ています…', meeting: 'もうすぐあいさつに来ます…', queued: '順番を待っています…', choose: '何人かいます。話したい相手をタップしてください。',
-    drawing: 'もう話せます。表情を描いています {a}/{b}', connecting: '接続中…', reconnecting: '接続が切れました。再接続しています…',
+    looking: '絵を見ています…', meeting: 'どんな子か、考えています…', queued: '順番を待っています…', choose: '何人かいます。話したい相手をタップしてください。',
+    drawing: 'もうすぐ目を覚まします。表情を描いています {a}/{b}', connecting: '接続中…', reconnecting: '接続が切れました。再接続しています…',
     listening: 'そのまま話しかけてください', hello_first: 'あいさつのあとに話せます', muted: 'ミュート中です', mute: 'ミュート', unmute: 'ミュート解除', hang: '通話を終える', send: '送信', write: '文字でも話せます…', 
     voice: '声を変える', del: '削除', close: '閉じる', use: 'この声にする', using: '使用中', play: '試聴', stop: '停止',
     voices: 'おすすめの声', design: '新しい声をデザイン', design_hint: '年齢の感じ、高さ、話し方、性格などを自由に書いてください', design_go: '候補を3つ作る', designing: '声をデザインしています。約10秒…', candidate: '候補{n}', saving: '新しい声に切り替えています。約10秒…', designed: 'この子のための声',

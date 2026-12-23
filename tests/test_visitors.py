@@ -78,7 +78,7 @@ def test_nobody_sees_another_visitors_character():
     assert a.get(f"/media/{cid}/{base}").status_code == 200 and [c["id"] for c in a.get("/api/me").json()["mine"]] == [cid]
     assert b.get("/api/me").json()["mine"] == []
     tries = [b.get(f"/api/characters/{cid}"), b.get(f"/media/{cid}/{base}"), b.get(f"/c/{cid}"), b.delete(f"/api/characters/{cid}"), b.post(f"/api/characters/{cid}/call", json={}),
-             b.post(f"/api/characters/{cid}/voice", json={"voice": "v2"}), b.post(f"/api/characters/{cid}/retry"), b.post(f"/api/characters/{cid}/spoke")]
+             b.post(f"/api/characters/{cid}/voice", json={"voice": "v2"}), b.post(f"/api/characters/{cid}/retry")]
     assert {r.status_code for r in tries} == {404} and db.character(cid)
 
 
@@ -194,6 +194,10 @@ def test_interrupted_characters_wait_for_their_visitor():
     w.get(f"/api/characters/{cid}")
     assert make.to_meet.get() == cid and config.key("gemini") == ALL["gemini"]
     config.visitor.set(None)
+    db.patch(cid, "drawing", **DOC)
+    make.known.clear()
+    w.delete("/api/settings")                                             # nobody pays for more drawings: they can talk as they are
+    assert w.get(f"/api/characters/{cid}").json()["status"] == "ready" and make.to_draw.empty()
 
 
 def test_env_is_needed(monkeypatch):

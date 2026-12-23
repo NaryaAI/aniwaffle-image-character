@@ -39,7 +39,7 @@ MINOR = "\n- You look young. Keep the tone innocent and friendly: no romance, fl
 
 server = AgentServer(
     host="127.0.0.1", port=engine.PORT + 3, num_idle_processes=3 if config.SITE else 1, initialize_process_timeout=60, drain_timeout=1,
-    load_threshold=math.inf)    # answer even while this computer is busy drawing; a website counts its calls in app/visitors.py
+    load_threshold=math.inf, load_fnc=lambda: 0.0)    # LiveKit gives no calls to a busy computer, but there is no other one; a website counts its calls in app/visitors.py
 
 
 async def with_their_keys(ctx, code):

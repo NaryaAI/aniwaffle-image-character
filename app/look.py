@@ -49,7 +49,7 @@ def screen(im, model=gemini.QUICK_MODEL):
 
 
 VOICES = json.loads((config.ROOT / "app/voices.json").read_text())
-LANG = {"en": "English", "ja": "Japanese"}      # of the page; in a call they answer in whatever the visitor speaks
+LANG = {"en": "English", "ja": "Japanese, never in Latin letters"}      # of the page; in a call they answer in whatever the visitor speaks
 PERSONA = {"type": "object", "properties": {
     "name": {"type": "string", "description": "short original given name, 1-3 words"},
     "tagline": {"type": "string", "description": "who they are, at most 12 words / 24 characters"},

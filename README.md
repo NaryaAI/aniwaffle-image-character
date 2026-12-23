@@ -1,8 +1,8 @@
-# Picture Call
+# Mezame
 
 [日本語](README.ja.md)
 
-Drop in a picture of a character and talk with them, out loud or by typing. They get a name, a personality and a voice, and their face moves while they speak. Everything runs on your own computer with your own keys.
+*Mezame* (目覚め) is Japanese for waking up. Drop in a picture of a character and it wakes up: you can talk with them, out loud or by typing. They get a name, a personality and a voice, and their face moves while they speak. Everything runs on your own computer with your own keys.
 
 ![The front page: a fox-eared shrine guardian on a poster with a button to talk to her](docs/home-en.webp)
 
@@ -13,16 +13,16 @@ Drop in a picture of a character and talk with them, out loud or by typing. They
 **With Docker** (Linux, macOS, Windows):
 
 ```sh
-git clone https://github.com/NaryaAI/aniwaffle-image-character
-cd aniwaffle-image-character
+git clone https://github.com/NaryaAI/aniwaffle-mezame
+cd aniwaffle-mezame
 docker compose up --build
 ```
 
 **Without Docker** (Linux, macOS, WSL). You need Python 3.12 or newer and Node.js 20 or newer. On a Mac, also run `brew install livekit`.
 
 ```sh
-git clone https://github.com/NaryaAI/aniwaffle-image-character
-cd aniwaffle-image-character
+git clone https://github.com/NaryaAI/aniwaffle-mezame
+cd aniwaffle-mezame
 ./run.sh
 ```
 
@@ -88,6 +88,7 @@ The same app can run as a public website where every visitor brings their own ke
 | `SECRET_KEY` | any long random text; it encrypts the visitors' cookies |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | a LiveKit server that browsers can reach, for example a [LiveKit Cloud](https://livekit.io/cloud) project |
 | `SITE_CALLS` | how many calls may run at the same time (6) |
+| `SITE_MINUTES` | how many minutes all calls of a day may last together (600), because LiveKit bills them to you |
 
 It needs HTTPS in front, a volume at `/data`, and 1 CPU with 2 GB of memory for six calls. `/healthz` answers when it is up.
 

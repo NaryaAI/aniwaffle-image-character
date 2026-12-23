@@ -167,7 +167,7 @@ async function home() {
       me.mine.length ? h('section', { class: 'part', id: 'yours' }, h('header', {}, h('h2', {}, t('yours'))), wall(me.mine)) : '',
       h('section', { class: 'part', id: 'people' }, h('header', {}, h('h2', {}, t('people')), h('p', { class: 'lead' }, t('people_p'))), wall(shown), fold),
       h('section', { class: 'part', id: 'how' }, h('header', {}, h('h2', {}, t('how'))), three ? steps() : '')),
-    h('footer', { class: 'bottom' }, h('p', { class: 'small' }, t('rules')), h('ul', {}, link(t('nav_people'), jump('people')), link(t('settings'), () => go('/settings')), away(t('voices_by'), 'https://aniwaffle.com/'), away(t(SITE ? 'run_it' : 'source'), 'https://github.com/NaryaAI/aniwaffle-image-character'))));
+    h('footer', { class: 'bottom' }, h('p', { class: 'small' }, t('rules')), h('ul', {}, link(t('nav_people'), jump('people')), link(t('settings'), () => go('/settings')), away(t('voices_by'), 'https://aniwaffle.com/'), away(t(SITE ? 'run_it' : 'source'), 'https://github.com/NaryaAI/aniwaffle-mezame'))));
   if (target) document.body.append(target);
   scrollTo({ top: spot, behavior: 'instant' }); spot = 0;
 }

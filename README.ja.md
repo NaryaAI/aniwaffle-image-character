@@ -1,8 +1,8 @@
-# Picture Call
+# Mezame
 
 [English](README.md)
 
-キャラクターの絵を一枚入れると、声や文字で話せるようになります。名前と性格と声が決まり、話すあいだ表情も動きます。すべてあなたのパソコンで、あなたの鍵を使って動きます。
+キャラクターの絵を一枚入れると目を覚まし、声や文字で話せるようになります。名前と性格と声が決まり、話すあいだ表情も動きます。すべてあなたのパソコンで、あなたの鍵を使って動きます。
 
 ![トップページ。狐耳の神社の守り人のポスターと、話しかけるボタン](docs/home-ja.webp)
 
@@ -13,16 +13,16 @@
 **Docker を使う場合**（Linux、macOS、Windows）
 
 ```sh
-git clone https://github.com/NaryaAI/aniwaffle-image-character
-cd aniwaffle-image-character
+git clone https://github.com/NaryaAI/aniwaffle-mezame
+cd aniwaffle-mezame
 docker compose up --build
 ```
 
 **Docker を使わない場合**（Linux、macOS、WSL）。Python 3.12 以上と Node.js 20 以上が必要です。Mac では `brew install livekit` も実行してください。
 
 ```sh
-git clone https://github.com/NaryaAI/aniwaffle-image-character
-cd aniwaffle-image-character
+git clone https://github.com/NaryaAI/aniwaffle-mezame
+cd aniwaffle-mezame
 ./run.sh
 ```
 

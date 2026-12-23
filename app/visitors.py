@@ -1,7 +1,8 @@
 """Only for running the app as a public website (SITE_HOST is set): every visitor brings their own keys.
 
 The keys are encrypted into a cookie, so they are kept by the visitor's browser and not by this server. Here they exist only
-in memory, while something is being made or until the worker has taken them for a call. Limits protect the server, not a budget."""
+in memory, while something is being made or until the worker has taken them for a call. Visitors pay for the models with their own
+keys; the site pays for this server and for LiveKit, and that is what the limits are about."""
 import base64
 import hashlib
 import json
@@ -13,11 +14,12 @@ from collections import defaultdict, deque
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from . import config
+from . import config, db
 
 COOKIE, COOKIE_DAYS = "visitor", 30
 KEEP_DAYS = 7                                             # characters visitors made
 CALLS, CALLS_EACH, MINUTES = int(os.environ.get("SITE_CALLS") or 6), 2, 15      # at the same time, per visitor, and how long one lasts
+A_DAY = int(os.environ.get("SITE_MINUTES") or 600)            # all calls of a day (UTC) together: the LiveKit bill is the site's own
 RATES = {"upload": (10, 86400), "check": (20, 3600), "voice": (40, 3600), "call": (40, 3600)}      # per address: how many in how many seconds
 _lock, _seen, _calls = threading.Lock(), defaultdict(deque), {}
 
@@ -76,10 +78,11 @@ def open_call(instead=""):
     """A pass for one call, or None when the site or this visitor has enough of them. A second try gives the first one's place back."""
     who, now = config.visitor.get(), time.time()
     with _lock:
-        if _calls.get(instead, {}).get("id") == who["id"]:
+        first = _calls.get(instead, {})
+        if first.get("id") == who["id"] and "visitor" in first:      # nobody took it yet
             del _calls[instead]
         for p in [p for p, c in _calls.items() if c["until"] < now]:
-            del _calls[p]
+            _end(p)
         if len(_calls) >= CALLS or sum(c["id"] == who["id"] for c in _calls.values()) >= CALLS_EACH:
             return None
         p = secrets.token_urlsafe(24)
@@ -87,15 +90,30 @@ def open_call(instead=""):
         return p
 
 
+def _end(p):
+    """The place is free again, and the minutes are counted. A call that nobody took has none."""
+    c = _calls.pop(p, None)
+    if c and "from" in c:
+        db.run("insert into talked values(?,?) on conflict(day) do update set seconds = seconds + excluded.seconds", time.strftime("%Y-%m-%d", time.gmtime()), min(time.time(), c["until"]) - c["from"])
+
+
+def talked_out():
+    """Have today's calls, with those still going on, reached the limit?"""
+    with _lock:
+        done = db.one("select seconds from talked where day=?", time.strftime("%Y-%m-%d", time.gmtime()))
+        return (done["seconds"] if done else 0) + sum(time.time() - c["from"] for c in _calls.values() if "from" in c) >= A_DAY * 60
+
+
 def pick_up(p):
     with _lock:
         c = _calls.get(p)
         if not c or "visitor" not in c:
             return None
-        c["until"] = time.time() + MINUTES * 60 + 60
+        c["from"] = time.time()
+        c["until"] = c["from"] + MINUTES * 60 + 60
         return c.pop("visitor")
 
 
 def hang_up(p):
     with _lock:
-        _calls.pop(p, None)
+        _end(p)

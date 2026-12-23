@@ -130,6 +130,8 @@ def test_a_second_try_does_not_take_a_second_place():
     assert again.status_code == 200 and first not in visitors._calls and other in visitors._calls
     stranger = visitor()
     assert stranger.post(f"/api/characters/{cid}/call", json={"typing": True, "instead": other}).status_code == 200 and other in visitors._calls
+    visitors.pick_up(other)
+    assert call(instead=other).status_code == 503                        # a call that is going on keeps its place
 
 
 def test_the_site_can_be_full_and_calls_free_their_place(monkeypatch):
@@ -143,6 +145,22 @@ def test_the_site_can_be_full_and_calls_free_their_place(monkeypatch):
     for c in visitors._calls.values():
         c["until"] = 0                                                    # nobody came
     assert ring(b).status_code == 200
+
+
+def test_the_minutes_of_a_day_are_limited(monkeypatch):
+    monkeypatch.setattr(visitors, "A_DAY", 10)
+    w, cid = visitor(), example()
+    def ring(): return w.post(f"/api/characters/{cid}/call", json={"typing": True}).json()  # noqa: E301, E704
+    first, unanswered = ring()["pass"], ring()["pass"]
+    visitors.pick_up(first)
+    visitors._calls[first]["from"] -= 6 * 60
+    visitors.hang_up(first)
+    visitors.hang_up(unanswered)
+    assert 359 < db.one("select seconds from talked")["seconds"] < 362       # only the call somebody answered
+    second = ring()["pass"]
+    visitors.pick_up(second)
+    visitors._calls[second]["from"] -= 5 * 60                                 # still going on, and already too much
+    assert ring() == {"code": "today"}
 
 
 def test_too_much_from_one_address_is_stopped():

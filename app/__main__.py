@@ -123,7 +123,7 @@ def main():
     keep("agent", [sys.executable, "-m", "livekit.agents", "start", "app/agent.py", "--log-level", os.environ.get("LOG_LEVEL") or "ERROR", "--log-format", "colored"])
     threading.Thread(target=cutter, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    print(f"\n    Aniwaffle Image Character is starting: http://{config.SITE[0] if config.SITE else f'localhost:{port}'}\n", flush=True)
+    print(f"\n    Mezame is starting: http://{config.SITE[0] if config.SITE else f'localhost:{port}'}\n", flush=True)
     try:
         uvicorn.run("app.main:app", host=host, port=port, log_level="warning")
     finally:

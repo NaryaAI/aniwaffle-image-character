@@ -378,7 +378,7 @@ def preview(cid: str, draft: str):
 def use_design(cid: str, draft: str):
     c = named(cid)
     old = c["doc"].get("designed")
-    voice = {"id": aniwaffle.design_save(candidate(cid, draft), f"{c['doc']['name']} · Image Character"), "name": c["doc"]["name"], "kind": "designed"}
+    voice = {"id": aniwaffle.design_save(candidate(cid, draft), f"{c['doc']['name']} · Mezame"), "name": c["doc"]["name"], "kind": "designed"}
     out = use_voice(c, voice, designed=voice)
     if old and old["id"] != voice["id"]:        # one designed voice per character; the replaced one frees its slot
         make.quietly(aniwaffle.delete_voice, old["id"])
@@ -404,6 +404,8 @@ def start_call(cid: str, body: Ask, req: Request):
         fail(503, "starting")
     if config.SITE:
         allow(req, "call")
+        if visitors.talked_out():
+            fail(503, "today")
         more["pass"] = visitors.open_call(body.instead) or fail(503, "busy")
     return JSONResponse({**engine.ticket(cid, body.typing, **more), "pass": more.get("pass", ""), "character": view(db.character(cid))}, headers={"Cache-Control": "no-store"})
 

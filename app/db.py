@@ -9,6 +9,7 @@ from . import config
 SCHEMA = """
 create table if not exists characters(
   id text primary key, created real not null, status text not null, example integer not null default 0, doc text not null, owner text not null default '');
+create table if not exists talked(day text primary key, seconds real not null);      -- on a website: all calls together
 """
 lock = threading.RLock()
 _con = None

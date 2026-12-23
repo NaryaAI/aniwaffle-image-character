@@ -1,7 +1,7 @@
 import { Actor, Stage } from './player.js';
 import { Clip, unlock, unlocked } from './sound.js';
 import { Call } from './call.js';
-import { SERVICE, lang, problem, speak, t } from './i18n.js';
+import { SERVICE, SITE, lang, problem, speak, t } from './i18n.js';
 import { MOODS, face, giant, h, icon, nippon, paint, player } from './poster.js';
 
 const $app = document.getElementById('app');
@@ -41,7 +41,7 @@ if (stage) requestAnimationFrame(frame);
 addEventListener('pointermove', e => { for (const [c, { actor }] of live) { const r = c.getBoundingClientRect(); actor.look = [Math.max(-1, Math.min(1, (e.clientX - r.x - r.width / 2) / innerWidth * 2)), Math.max(-1, Math.min(1, (e.clientY - r.y - r.height * .4) / innerHeight * 2))]; } }, { passive: true });
 
 const tap = f => e => { e.preventDefault(); f(e); };
-const top = (...kids) => h('header', { class: 'top' }, h('a', { class: 'logo', href: '/', onclick: tap(() => { spot = 0; go('/'); }) }, t('name')), ...kids);
+const top = (...kids) => h('header', { class: 'top' }, h('a', { class: 'logo', href: '/', 'aria-label': t('name'), onclick: tap(() => { spot = 0; go('/'); }) }, h('img', { src: '/static/icon.svg', alt: '' }), h('b', {}, 'Aniwaffle'), h('span', {}, t('short'))), ...kids);
 const slab = () => h('i', { class: 'slab', 'aria-hidden': 'true' });
 const can = (...services) => services.every(s => me?.keys[s]);
 const gear = () => h('button', { class: 'plain gear' + (can('aniwaffle', 'openai', 'deepgram') ? '' : ' todo'), onclick: () => go('/settings') }, t('settings'));
@@ -153,7 +153,7 @@ async function home() {
     step(2, 'free', h('div', { class: 'player' }, face(two), h('b', {}, t('greeting')), h('span', { class: 'play' }, icon('play')), h('div', { class: 'track', style: '--k:.4' }, h('span', {}, '0:02'), h('span', {}, '0:05')))),
     step(3, 'free chat', h('p', { class: 'bubble me' }, t('b1')), h('p', { class: 'bubble' }, t('b2'))),
     step(4, 'free', h('div', { class: 'passed' }, [one, two, three].map(c => paint(c.tint, h('span', { class: 'ava tint' }, face(c, 'happy')))))));
-  const link = (label, onclick) => h('li', {}, h('button', { class: 'link', onclick }, label)), away = (label, path) => h('li', {}, h('a', { href: 'https://aniwaffle.com/' + path, target: '_blank', rel: 'noopener' }, label));
+  const link = (label, onclick) => h('li', {}, h('button', { class: 'link', onclick }, label)), away = (label, href) => h('li', {}, h('a', { href, target: '_blank', rel: 'noopener' }, label));
   leave = () => { for (const n of ['dragover', 'dragleave', 'drop']) removeEventListener(n, over); removeEventListener('paste', paste); clearInterval(pulse); url && URL.revokeObjectURL(url); clip.stop(); b.stop(); eye.disconnect(); target?.remove(); if (stage) { for (const p of seen) rest(p); for (const c of stars) if (!location.pathname.endsWith('/' + c.id)) stage.drop(c); } };
 
   const few = matchMedia('(max-width: 760px)').matches ? 8 : 12, shown = everyone ? me.examples : me.examples.slice(0, few);   // the rest unfolds, so the page stays one page
@@ -167,7 +167,7 @@ async function home() {
       me.mine.length ? h('section', { class: 'part', id: 'yours' }, h('header', {}, h('h2', {}, t('yours'))), wall(me.mine)) : '',
       h('section', { class: 'part', id: 'people' }, h('header', {}, h('h2', {}, t('people')), h('p', { class: 'lead' }, t('people_p'))), wall(shown), fold),
       h('section', { class: 'part', id: 'how' }, h('header', {}, h('h2', {}, t('how'))), three ? steps() : '')),
-    h('footer', { class: 'bottom' }, h('p', { class: 'small' }, t('rules')), h('ul', {}, link(t('nav_people'), jump('people')), link(t('settings'), () => go('/settings')), away(t('voices_by'), ''))));
+    h('footer', { class: 'bottom' }, h('p', { class: 'small' }, t('rules')), h('ul', {}, link(t('nav_people'), jump('people')), link(t('settings'), () => go('/settings')), away(t('voices_by'), 'https://aniwaffle.com/'), away(t(SITE ? 'run_it' : 'source'), 'https://github.com/NaryaAI/aniwaffle-image-character'))));
   if (target) document.body.append(target);
   scrollTo({ top: spot, behavior: 'instant' }); spot = 0;
 }
@@ -302,7 +302,7 @@ async function room(id) {
     const lock = (on, text = '') => { msg.textContent = text; for (const b of d.querySelectorAll('button, textarea')) if (b.closest('header') == null) b.disabled = on; };
     const change = async (path, body, text) => {
       clip.stop(); lock(true, text);
-      try { c = await api(`/characters/${id}${path}`, body, 'POST'); d.close(); greeted = 0; hello(true); } catch (e) { lock(false, problem(e.code)); fill(); }
+      try { const n = await api(`/characters/${id}${path}`, body, 'POST'); d.close(); if (n.id !== id) return go('/c/' + n.id); c = n; greeted = 0; hello(true); } catch (e) { lock(false, problem(e.code)); fill(); }
     };
     const item = (label, info, url, init, using, use) => {
       const p = btn('plain', t('play'), async () => {
@@ -330,7 +330,7 @@ async function room(id) {
 }
 
 // ---- the keys ----
-const T_OVER = ['hung_up', 'idle', 'lost', 'mic'];
+const T_OVER = ['hung_up', 'idle', 'lost', 'mic', 'time'];
 const KEYS = { aniwaffle: 'https://aniwaffle.com/app/keys', openai: 'https://platform.openai.com/api-keys', deepgram: 'https://console.deepgram.com/', gemini: 'https://aistudio.google.com/apikey' };
 async function settings() {
   document.title = `${t('settings')} · ${t('name')}`; document.body.className = 'set'; paint([.62, .19, 300]);
@@ -343,12 +343,14 @@ async function settings() {
   const form = h('form', { class: 'keys', onsubmit: async e => {
     e.preventDefault(); const given = Object.fromEntries(Object.entries(field).map(([s, f]) => [s, f.value.trim()]).filter(([, v]) => v)); if (!Object.keys(given).length) { if (can('aniwaffle', 'openai')) return done(); msg.textContent = t('save_none'); return; }
     save.disabled = true; save.textContent = t('trying'); msg.textContent = '';
-    try { const r = await api('/settings', given); me.keys = r.keys; show(r.tried); if (Object.values(r.tried).every(x => x === 'ok')) { msg.textContent = t('saved'); if (can('aniwaffle', 'openai')) next.hidden = false; } }
+    try { const r = await api('/settings', given); me.keys = r.keys; show(r.tried); drop.hidden = !SITE || !Object.values(me.keys).some(Boolean); if (Object.values(r.tried).every(x => x === 'ok')) { msg.textContent = t('saved'); if (can('aniwaffle', 'openai')) next.hidden = false; } }
     catch (e) { msg.textContent = problem(e.code); }
     save.disabled = false; save.textContent = t('save');
   } }, h('ul', {}, Object.keys(SERVICE).map(card)));
   const done = () => back ? history.back() : go('/'), next = btn('plain', t('start_talking'), done, { type: 'button', hidden: !can('aniwaffle', 'openai') });
-  form.append(h('div', { class: 'row' }, save, next), msg, h('p', { class: 'small' }, t('keys_stay')));
+  // On the website: take the keys back, for example on a shared computer.
+  const drop = btn('link', t('forget'), async () => { try { me.keys = (await api('/settings', null, 'DELETE')).keys; show(); drop.hidden = next.hidden = true; msg.textContent = t('forgotten'); } catch (e) { msg.textContent = problem(e.code); } }, { type: 'button', hidden: !SITE || !Object.values(me.keys).some(Boolean) });
+  form.append(h('div', { class: 'row' }, save, next, drop), msg, h('p', { class: 'small' }, t('keys_stay')));
   $app.replaceChildren(top(h('button', { class: 'home', onclick: () => go('/') }, t('home')), h('button', { lang: t('other_lang'), onclick: () => speak(t('other_lang')) }, t('other'))),
     h('main', { class: 'stage settings' }, slab(), slab(), h('div', { class: 'giant' }, giant('KEYS', 'block')), h('div', { class: 'intro' }, h('h1', {}, t('keys_title')), h('p', { class: 'lead' }, t('keys_p'))), form));
   show();

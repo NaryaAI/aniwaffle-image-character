@@ -76,7 +76,24 @@ Set these in the shell instead: `PORT` (8790), `LIVEKIT_PORT` (7880; the next th
 - **"Port … is in use"**: the app is already running, or something else uses the port. Choose others with `PORT` and `LIVEKIT_PORT`.
 - **The call does not connect in Firefox with Docker on a Mac or Windows**: Firefox does not use the address Docker offers there. Use another browser, or start the app without Docker.
 - **The microphone is blocked**: open the page as `http://localhost:8790`. Browsers allow the microphone only there or over HTTPS.
-- **The app is meant for one person on one computer.** It has no login and only answers to `localhost`. Do not put it on the internet as it is.
+- **Out of the box the app is for one person on one computer.** It has no login and only answers to `localhost`. To put it on the internet, switch on the website mode below.
+
+## As a website for other people
+
+The same app can run as a public website where every visitor brings their own keys. Set these for the container:
+
+| Name | What for |
+| --- | --- |
+| `SITE_HOST` | switches the website mode on: the domain, for example `demo.example.com`. More names separated by commas lead to the first one |
+| `SECRET_KEY` | any long random text; it encrypts the visitors' cookies |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | a LiveKit server that browsers can reach, for example a [LiveKit Cloud](https://livekit.io/cloud) project |
+| `SITE_CALLS` | how many calls may run at the same time (6) |
+
+It needs HTTPS in front, a volume at `/data`, and 1 CPU with 2 GB of memory for six calls. `/healthz` answers when it is up.
+
+- A visitor's keys are encrypted into a cookie that only this server can read, and which scripts on the page cannot. The server holds them in memory while it makes a character or connects a call. It never writes them down, and it never uses keys of its own for visitors.
+- Visitors see the ready-made characters and their own, nobody else's. Their characters are deleted after 7 days.
+- A call ends after 15 minutes. Uploads, key checks, voices and calls are limited per address (`app/visitors.py`).
 
 ## Rules for pictures
 

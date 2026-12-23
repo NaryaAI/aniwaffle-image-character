@@ -8,7 +8,7 @@ from . import config
 
 SCHEMA = """
 create table if not exists characters(
-  id text primary key, created real not null, status text not null, example integer not null default 0, doc text not null);
+  id text primary key, created real not null, status text not null, example integer not null default 0, doc text not null, owner text not null default '');
 """
 lock = threading.RLock()
 _con = None
@@ -23,6 +23,8 @@ def con():
             _con.row_factory = sqlite3.Row
             _con.execute("pragma journal_mode=wal")
             _con.executescript(SCHEMA)
+            if "owner" not in [r[1] for r in _con.execute("pragma table_info(characters)")]:      # made by an earlier version
+                _con.execute("alter table characters add column owner text not null default ''")
         return _con
 
 
@@ -41,8 +43,8 @@ def run(sql, *args):
         return con().execute(sql, args).rowcount
 
 
-def add_character(cid, doc, status="queued", example=False):
-    run("insert into characters values(?,?,?,?,?)", cid, time.time(), status, int(example), json.dumps(doc))
+def add_character(cid, doc, status="queued", example=False, owner=""):
+    run("insert into characters(id, created, status, example, doc, owner) values(?,?,?,?,?,?)", cid, time.time(), status, int(example), json.dumps(doc), owner)
 
 
 def character(cid):

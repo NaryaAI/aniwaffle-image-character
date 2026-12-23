@@ -9,6 +9,7 @@ from datetime import timedelta
 import httpx
 from livekit import api
 
+PAGE = int(os.environ.get("PORT", 8790))
 PORT = int(os.environ.get("LIVEKIT_PORT", 7880))        # signalling; +1 is sound over TCP, +2 sound over UDP, +3 the worker's health page
 
 
@@ -51,10 +52,10 @@ def ready(wait=0):
         time.sleep(.3)
 
 
-def ticket(character, typing):
+def ticket(character, typing, **more):
     """The way into a new room of its own. Whoever enters with it also calls the worker, which joins as the character."""
     room = "call-" + secrets.token_hex(8)
     token = (api.AccessToken(os.environ["LIVEKIT_API_KEY"], os.environ["LIVEKIT_API_SECRET"]).with_identity("you").with_ttl(timedelta(minutes=10))
              .with_grants(api.VideoGrants(room_join=True, room=room, can_publish=True, can_subscribe=True, can_publish_data=True))
-             .with_room_config(api.RoomConfiguration(agents=[api.RoomAgentDispatch(agent_name="character", metadata=json.dumps({"character": character, "typing": typing}))])))
+             .with_room_config(api.RoomConfiguration(agents=[api.RoomAgentDispatch(agent_name="character", metadata=json.dumps({"character": character, "typing": typing, **more}))])))
     return {"url": address(), "token": token.to_jwt()}

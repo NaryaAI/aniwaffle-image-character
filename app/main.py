@@ -1,8 +1,10 @@
 """The page's server. Handlers are plain functions; FastAPI runs them in its thread pool."""
 import hashlib
+import hmac
 import io
 import logging
 import mimetypes
+import os
 import re
 import secrets
 from contextlib import asynccontextmanager
@@ -10,11 +12,11 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 
-from . import aniwaffle, brief, checks, config, db, engine, gemini, look, make, seed
+from . import aniwaffle, brief, checks, config, db, engine, gemini, look, make, seed, visitors
 
 log = logging.getLogger("web")
 Image.MAX_IMAGE_PIXELS = 60_000_000
@@ -41,12 +43,25 @@ def fail(status, code):
 
 @app.middleware("http")
 async def frame(req: Request, nxt):
+    if req.url.path == "/healthz" or req.url.path.startswith("/inside/"):       # not for browsers: a hosting service, our own worker
+        return await nxt(req)
     # The app has no login, so only pages of this computer may talk to it: no other name for this address, no other site.
+    # On a website the names are the site's own, and the visitor's cookie says whose keys and characters are meant.
     origin = req.headers.get("origin")
-    if req.url.hostname not in HOSTS or req.method not in ("GET", "HEAD") and origin and urlsplit(origin).netloc != req.headers.get("host"):
+    if req.url.hostname not in (config.SITE or HOSTS) or req.method not in ("GET", "HEAD") and origin and urlsplit(origin).netloc != req.headers.get("host"):
         return JSONResponse({"code": "origin"}, 403)
+    if config.SITE:
+        if req.url.hostname != config.SITE[0] and req.method in ("GET", "HEAD") and re.fullmatch(r"/(settings|c/[^/]*)?", req.url.path):
+            return RedirectResponse(str(req.url.replace(scheme="https", netloc=config.SITE[0])), 307)      # cookies belong to one name
+        config.visitor.set(visitors.enter(req))
     res = await nxt(req)
     live = engine.address()
+    if live.endswith(".livekit.cloud"):                     # it sends browsers on to a server near them
+        live = "wss://*.livekit.cloud"
+    if config.SITE:
+        res.headers["Strict-Transport-Security"] = "max-age=31536000"
+        if req.url.hostname.endswith(".onrender.com"):      # a temporary address does not belong in search results
+            res.headers["X-Robots-Tag"] = "noindex"
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["Referrer-Policy"] = "same-origin"
     res.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
@@ -84,6 +99,12 @@ def need(*services):
             fail(409, "key_" + s)
 
 
+def allow(req, kind):
+    """On a website: not too much from one address."""
+    if config.SITE and not visitors.allow(kind, visitors.address(req)):
+        fail(429, "limit")
+
+
 # ---- settings ----
 
 def keys():
@@ -99,21 +120,45 @@ class Keys(BaseModel):
 
 
 @app.post("/api/settings")
-def settings(body: Keys):
-    """Try every key that was filled in and keep the ones that work."""
+def settings(body: Keys, req: Request, res: Response):
+    """Try every key that was filled in and keep the ones that work: in .env, or on a website in the visitor's own cookie."""
+    allow(req, "check")
     given = {s: k.strip() for s, k in body.model_dump().items() if k.strip()}
     tried = {s: checks.check(s, k) if k.isprintable() and " " not in k else "refused" for s, k in given.items()}
     good = {config.KEYS[s]: given[s] for s, r in tried.items() if r == "ok"}
-    if good:
+    if good and config.SITE:
+        who = config.visitor.get()
+        who = {**who, "keys": {**who["keys"], **{s: given[s] for s, r in tried.items() if r == "ok"}}}
+        if not visitors.remember(res, who):
+            fail(400, "failed")
+        config.visitor.set(who)
+    elif good:
         config.save(good)
         make.after_new_key()
     return {"tried": tried, "keys": keys()}
 
 
+@app.delete("/api/settings")
+def forget(res: Response):
+    """A website visitor takes their keys back. Their characters stay theirs until they are deleted."""
+    if not config.SITE:
+        fail(404, "not_found")
+    who = {**config.visitor.get(), "keys": {}}
+    visitors.remember(res, who)
+    config.visitor.set(who)
+    return {"keys": keys()}
+
+
 # ---- reading ----
 
+def visible(c):
+    """On a website visitors see the ready-made characters and their own, nobody else's."""
+    return c and (c["example"] or c["owner"] == visitors.me())
+
+
 def character(cid):
-    return db.character(cid) or fail(404, "not_found")
+    c = db.character(cid)
+    return c if visible(c) else fail(404, "not_found")
 
 
 def mine(cid):
@@ -139,13 +184,15 @@ def characters(where, *a):
 @app.get("/api/me")
 def me(lang: str = "ja"):
     return {"keys": keys(), "max_mb": config.MAX_UPLOAD_MB,
-            "mine": [view(c) for c in characters("example=0") if c["status"] not in ("rejected", "failed")],
+            "mine": [view(c) for c in characters("example=0 and owner=?", visitors.me()) if c["status"] not in ("rejected", "failed")],
             "examples": [view(c) for c in sorted(characters("example=1 and id like ?", f"%-{lang if lang in look.LANG else 'ja'}"), key=lambda c: c["doc"]["order"])]}
 
 
 @app.get("/api/characters/{cid}")
 def read(cid: str):
-    return view(character(cid))
+    c = character(cid)
+    make.go_on(c)
+    return view(c)
 
 
 @app.get("/media/{cid}/{name}")
@@ -180,7 +227,7 @@ def tidy(raw):
 
 
 @app.post("/api/characters")
-def upload(image: UploadFile = File(...), lang: str = Form("ja"), rights: str = Form("")):
+def upload(req: Request, image: UploadFile = File(...), lang: str = Form("ja"), rights: str = Form("")):
     need("gemini", "aniwaffle")
     if rights != "yes":
         fail(400, "rights")
@@ -188,10 +235,11 @@ def upload(image: UploadFile = File(...), lang: str = Form("ja"), rights: str = 
     if len(raw) > config.MAX_UPLOAD_MB * 1_048_576:
         fail(413, "too_big")
     im = tidy(raw)
+    allow(req, "upload")
     cid = secrets.token_urlsafe(9)
     make.home(cid).mkdir(parents=True)
     im.save(make.home(cid) / "picture.png")
-    db.add_character(cid, {"lang": lang if lang in look.LANG else "ja"})
+    db.add_character(cid, {"lang": lang if lang in look.LANG else "ja"}, owner=visitors.me())
     make.save_base(cid, im)
     make.to_meet.put(cid)
     return view(db.character(cid))
@@ -242,12 +290,13 @@ def voices():
 
 
 @app.get("/api/voices/{voice}/sample")
-def sample(voice: str, lang: str = "ja"):
+def sample(voice: str, req: Request, lang: str = "ja"):
     need("aniwaffle")
     if voice not in aniwaffle.voices():
         fail(404, "not_found")
     f = config.DATA / "samples" / f"{hashlib.sha256(voice.encode()).hexdigest()[:16]}-{'en' if lang == 'en' else 'ja'}.wav"
     if not f.exists():
+        allow(req, "voice")
         wav = aniwaffle.sample(voice, lang)
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(wav)
@@ -258,15 +307,17 @@ class VoicePick(BaseModel):
     voice: str = Field(max_length=80)
 
 
-def use_voice(cid, voice):
+def use_voice(c, voice, **more):
     """Switch voices and record the greeting again. The next call uses the new voice."""
-    before = db.character(cid)["doc"]["voice"]
-    db.patch(cid, voice=voice)
+    copied = config.SITE and c["example"]
+    cid = make.adopt(c["id"]) if copied else c["id"]
+    db.patch(cid, voice=voice, **more)
     try:
         make.greet(cid)
     except aniwaffle.ApiError:
-        db.patch(cid, voice=before)
+        make.remove(cid) if copied else db.patch(cid, voice=c["doc"]["voice"])
         raise
+    return view(db.character(cid))
 
 
 def named(cid):
@@ -276,73 +327,108 @@ def named(cid):
 
 
 @app.post("/api/characters/{cid}/voice")
-def set_voice(cid: str, body: VoicePick):
-    d = named(cid)["doc"]
-    if body.voice == (d.get("designed") or {}).get("id"):
-        use_voice(cid, d["designed"])
-    elif body.voice in aniwaffle.voices():
-        use_voice(cid, {"id": body.voice, "name": aniwaffle.voices()[body.voice], "kind": "picked"})
-    else:
+def set_voice(cid: str, body: VoicePick, req: Request):
+    c = named(cid)
+    allow(req, "voice")
+    if body.voice == (c["doc"].get("designed") or {}).get("id"):
+        return use_voice(c, c["doc"]["designed"])
+    if body.voice not in aniwaffle.voices():
         fail(404, "not_found")
-    return view(db.character(cid))
+    return use_voice(c, {"id": body.voice, "name": aniwaffle.voices()[body.voice], "kind": "picked"})
 
 
 class Design(BaseModel):
     text: str = Field(min_length=2, max_length=300)
 
 
+drafts = {}                 # (character, who asked) -> the candidates they may listen to and choose from
+
+
+def candidate(cid, draft):
+    return draft if draft in drafts.get((cid, visitors.me()), []) else fail(404, "not_found")
+
+
 @app.post("/api/characters/{cid}/designs")
-def design(cid: str, body: Design):
+def design(cid: str, body: Design, req: Request):
     c = named(cid)
     need("openai")
+    allow(req, "voice")
     words = brief.write(body.text)
     if not words:
         fail(400, "voice_refused")
-    drafts = aniwaffle.design(words, c["doc"]["lang"])
-    db.patch(cid, drafts=drafts)
-    return {"drafts": drafts}
+    found = drafts[cid, visitors.me()] = aniwaffle.design(words, c["doc"]["lang"])
+    while len(drafts) > 500:
+        drafts.pop(next(iter(drafts)))
+    return {"drafts": found}
 
 
 @app.post("/api/characters/{cid}/designs/{draft}/preview")
 def preview(cid: str, draft: str):
     """A WAV of the candidate speaking the greeting. Kept on disk, because every new preview costs credits."""
     d = named(cid)["doc"]
-    if draft not in d.get("drafts", []):
-        fail(404, "not_found")
-    f = make.home(cid) / f"draft-{hashlib.sha256(draft.encode()).hexdigest()[:12]}.bin"
+    f = config.DATA / "samples" / f"draft-{hashlib.sha256(candidate(cid, draft).encode()).hexdigest()[:16]}.bin"
     if not f.exists():
-        f.write_bytes(aniwaffle.design_preview(draft, d["greeting"]))
+        wav = aniwaffle.design_preview(draft, d["greeting"])
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(wav)
     return Response(f.read_bytes(), media_type="audio/wav")
 
 
 @app.post("/api/characters/{cid}/designs/{draft}/use")
 def use_design(cid: str, draft: str):
     c = named(cid)
-    if draft not in c["doc"].get("drafts", []):
-        fail(404, "not_found")
     old = c["doc"].get("designed")
-    voice = {"id": aniwaffle.design_save(draft, f"{c['doc']['name']} · Picture Call"), "name": c["doc"]["name"], "kind": "designed"}
-    db.patch(cid, designed=voice)
-    use_voice(cid, voice)
+    voice = {"id": aniwaffle.design_save(candidate(cid, draft), f"{c['doc']['name']} · Image Character"), "name": c["doc"]["name"], "kind": "designed"}
+    out = use_voice(c, voice, designed=voice)
     if old and old["id"] != voice["id"]:        # one designed voice per character; the replaced one frees its slot
         make.quietly(aniwaffle.delete_voice, old["id"])
-    return view(db.character(cid))
+    return out
 
 
 # ---- calls ----
 
 class Ask(BaseModel):
     typing: bool = False
+    instead: str = Field("", max_length=80)         # the pass of a try that nobody answered
 
 
 @app.post("/api/characters/{cid}/call")
-def start_call(cid: str, body: Ask):
+def start_call(cid: str, body: Ask, req: Request):
     need("aniwaffle", "openai", *([] if body.typing else ["deepgram"]))
-    named(cid)
-    make.tune(cid)
+    c, more = named(cid), {}
+    if not (config.SITE and c["example"]):
+        make.tune(cid)
+    elif c["doc"]["voice"]["id"] not in aniwaffle.voices():             # everybody shares this character: change the voice for this call only
+        more = {"voice": make.usable(c["doc"]["voice"]["id"])["id"]}
     if not engine.ready(wait=25):
         fail(503, "starting")
-    return JSONResponse({**engine.ticket(cid, body.typing), "character": view(db.character(cid))}, headers={"Cache-Control": "no-store"})
+    if config.SITE:
+        allow(req, "call")
+        more["pass"] = visitors.open_call(body.instead) or fail(503, "busy")
+    return JSONResponse({**engine.ticket(cid, body.typing, **more), "pass": more.get("pass", ""), "character": view(db.character(cid))}, headers={"Cache-Control": "no-store"})
+
+
+def inside(req):
+    if not config.SITE or not hmac.compare_digest(req.headers.get("x-inside", ""), os.environ.get("INSIDE") or secrets.token_hex()):
+        fail(404, "not_found")
+
+
+@app.post("/inside/{code}")
+def pick_up(code: str, req: Request):
+    inside(req)
+    return visitors.pick_up(code) or fail(404, "not_found")
+
+
+@app.delete("/inside/{code}")
+def hang_up(code: str, req: Request):
+    inside(req)
+    visitors.hang_up(code)
+    return {"ok": True}
+
+
+@app.get("/healthz")
+def health():
+    return {"ok": db.one("select 1 ok")["ok"] == 1}
 
 
 @app.post("/api/characters/{cid}/spoke")
@@ -368,4 +454,7 @@ def static(path: str):
 @app.get("/settings")
 @app.get("/c/{cid}")
 def page(cid: str | None = None):
-    return HTMLResponse((DIST / "index.html").read_text(encoding="utf-8"), 200 if not cid or db.character(cid) else 404, headers={"Cache-Control": "no-cache"})
+    html = (DIST / "index.html").read_text(encoding="utf-8")
+    if config.SITE:                                         # the page words a few things differently
+        html = html.replace("<html ", "<html data-site ", 1)
+    return HTMLResponse(html, 200 if not cid or visible(db.character(cid)) else 404, headers={"Cache-Control": "no-cache"})

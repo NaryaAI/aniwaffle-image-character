@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import httpx
+import pytest
 from aiohttp import web
 from livekit import rtc
 
@@ -52,7 +53,7 @@ def stand_in():
 
     async def run():
         app = web.Application()
-        app.add_routes([web.get("/v1/voices", voices), web.get("/v1/tts/stream", speak), web.post("/v1/chat/completions", think)])
+        app.add_routes([web.get("/v1/voices", voices), web.get("/v1/models/{m}", voices), web.get("/v1/tts/stream", speak), web.post("/v1/chat/completions", think)])
         runner = web.AppRunner(app)
         await runner.setup()
         site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -96,7 +97,8 @@ async def call(ticket):
     return said, sum(sound)
 
 
-def test_a_typed_call_from_start_to_end(tmp_path):
+@pytest.mark.parametrize("site", [False, True], ids=["own computer", "website"])
+def test_a_typed_call_from_start_to_end(tmp_path, site):
     other = f"http://127.0.0.1:{stand_in()}"
     (tmp_path / "models").mkdir()
     (tmp_path / "models/isnetis.onnx").touch()                    # keeps the app from fetching the real one
@@ -104,17 +106,20 @@ def test_a_typed_call_from_start_to_end(tmp_path):
         shutil.copytree(ROOT / "data/bin", tmp_path / "bin")
     if not (ROOT / "web/dist/index.html").exists():
         (ROOT / "web/dist").mkdir(parents=True, exist_ok=True)
-        (ROOT / "web/dist/index.html").write_text("Picture Call")
+        (ROOT / "web/dist/index.html").write_text("<html lang=ja>")
     env = {**os.environ, "DATA_DIR": str(tmp_path), "MODELS_DIR": str(tmp_path / "models"), "ENV_FILE": str(tmp_path / ".env"), "PORT": str(WEB), "LIVEKIT_PORT": str(LIVE),
-           "ANIWAFFLE_ORIGIN": other, "OPENAI_BASE_URL": other + "/v1", "ANIWAFFLE_API_KEY": "a", "OPENAI_API_KEY": "o"}
+           "ANIWAFFLE_ORIGIN": other, "OPENAI_BASE_URL": other + "/v1", **({"SITE_HOST": "localhost", "SECRET_KEY": "s" * 40} if site else {"ANIWAFFLE_API_KEY": "a", "OPENAI_API_KEY": "o"})}
     for k in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"):
         env.pop(k, None)
     app = subprocess.Popen([sys.executable, "-m", "app"], cwd=ROOT, env=env)
+    cookie = {}
     try:
         end = time.time() + 90
         while True:
             try:
-                r = httpx.post(f"http://localhost:{WEB}/api/characters/fox-en/call", json={"typing": True}, timeout=60)
+                if site and not cookie:                           # the visitor brings the keys
+                    cookie = {"visitor": httpx.post(f"http://localhost:{WEB}/api/settings", json={"aniwaffle": "a", "openai": "o"}, timeout=60).cookies["visitor"]}
+                r = httpx.post(f"http://localhost:{WEB}/api/characters/fox-en/call", json={"typing": True}, cookies=cookie, timeout=60)
                 break
             except httpx.TransportError:
                 assert app.poll() is None and time.time() < end, "the app did not start"

@@ -6,13 +6,15 @@ Started by app/__main__.py as: python -m livekit.agents start app/agent.py"""
 import asyncio
 import json
 import logging
+import math
 import os
 
+import httpx
 from livekit.agents import Agent, AgentServer, AgentSession, JobContext, inference, room_io
 from livekit.agents.llm import ChatContext
 from livekit.plugins import deepgram, openai
 
-from . import config, db, engine, speech
+from . import config, db, engine, speech, visitors
 
 log, QUIET = logging.getLogger("character"), not os.environ.get("LOG_LEVEL")
 if QUIET:
@@ -36,8 +38,24 @@ Limits
 MINOR = "\n- You look young. Keep the tone innocent and friendly: no romance, flirting or dating talk, whatever they say."
 
 server = AgentServer(
-    host="127.0.0.1", port=engine.PORT + 3, num_idle_processes=1, initialize_process_timeout=60, drain_timeout=1,
-    load_fnc=lambda: 0.0)       # this computer has one user: answer even while it is busy drawing
+    host="127.0.0.1", port=engine.PORT + 3, num_idle_processes=3 if config.SITE else 1, initialize_process_timeout=60, drain_timeout=1,
+    load_threshold=math.inf)    # answer even while this computer is busy drawing; a website counts its calls in app/visitors.py
+
+
+async def with_their_keys(ctx, code):
+    """On a website: exchange the pass for the visitor's keys, free the place afterwards, and end calls that go on for too long."""
+    async def inside(method):
+        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{engine.PAGE}", headers={"x-inside": os.environ["INSIDE"]}, timeout=10) as c:
+            return (await c.request(method, f"/inside/{code}")).raise_for_status().json()
+
+    async def enough():
+        await asyncio.sleep(visitors.MINUTES * 60)
+        await ctx.room.local_participant.set_attributes({"problem": "time"})
+        await asyncio.sleep(2)
+        ctx.shutdown()
+    config.visitor.set(await inside("POST"))
+    ctx.add_shutdown_callback(lambda: inside("DELETE"))
+    return asyncio.create_task(enough())
 
 
 @server.rtc_session(agent_name="character")
@@ -46,13 +64,14 @@ async def talk(ctx: JobContext):
         logging.getLogger("livekit").setLevel("CRITICAL")
         logging.getLogger("livekit.agents").setLevel("ERROR")
     job = json.loads(ctx.job.metadata)
+    clock = await with_their_keys(ctx, job["pass"]) if config.SITE else None
     doc = db.character(job["character"])["doc"]
     ears = not job["typing"]
     session = AgentSession(
-        userdata={},
+        userdata={"clock": clock},
         stt=deepgram.STTv2(api_key=config.key("deepgram"), model=config.get("DEEPGRAM_MODEL"), eager_eot_threshold=.4) if ears else None,
         llm=openai.LLM(api_key=config.key("openai"), base_url=config.get("OPENAI_BASE_URL"), model=config.get("OPENAI_MODEL"), **config.thinking()),
-        tts=speech.Waffle(api_key=config.key("aniwaffle"), voice=doc["voice"]["id"], model=config.get("ANIWAFFLE_TTS_MODEL"), origin=config.get("ANIWAFFLE_ORIGIN")),
+        tts=speech.Waffle(api_key=config.key("aniwaffle"), voice=job.get("voice") or doc["voice"]["id"], model=config.get("ANIWAFFLE_TTS_MODEL"), origin=config.get("ANIWAFFLE_ORIGIN")),
         vad=inference.VAD() if ears else None,
         turn_handling={"turn_detection": "stt" if ears else None},   # Deepgram decides when it is our turn
         tts_text_transforms=None)                     # app/speech.py cleans the text itself and needs the tags
@@ -73,5 +92,5 @@ async def talk(ctx: JobContext):
     past = ChatContext.empty()
     past.add_message(role="assistant", content=doc["greeting"])      # the page has played the recorded greeting
     character = Agent(instructions=RULES.format(name=doc["name"], persona=doc["persona"], minor=MINOR if doc.get("minor") else ""), chat_ctx=past)
-    await session.start(character, room=ctx.room, room_options=room_io.RoomOptions(audio_input=ears, delete_room_on_close=True))
+    await session.start(character, room=ctx.room, record=False, room_options=room_io.RoomOptions(audio_input=ears, delete_room_on_close=True))
 

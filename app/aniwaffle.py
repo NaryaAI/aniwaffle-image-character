@@ -1,9 +1,9 @@
 """Aniwaffle's public API: speech for greetings, the list of voices and Voice Design. Calls speak through app/speech.py."""
+import hashlib
 import io
 import time
 import uuid
 import wave
-from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
@@ -11,7 +11,7 @@ from . import config
 
 _http = httpx.Client(timeout=45)
 MOOD_TAG = {"happy": "happy", "shy": "embarrassed", "surprised": "surprised", "sad": "sad"}
-_voices = {}                     # key -> (time, answer)
+_voices = {}                     # hash of the key -> (time, answer)
 
 
 class ApiError(RuntimeError):
@@ -58,11 +58,13 @@ def say(text, voice, mood="neutral"):
 
 def voices():
     """Every voice this key can use, including the workspace's own ones: id -> name."""
-    key = config.key("aniwaffle")
+    key, now = hashlib.sha256(config.key("aniwaffle").encode()).hexdigest(), time.time()
     at, found = _voices.get(key, (0, None))
-    if time.time() - at > 300:
+    if now - at > 300:
         found = {v["id"]: v["name"] for v in call("GET", "/voices", tries=2).json()["voices"] if "tts" in v.get("capabilities", ["tts"])}
-        _voices[key] = (time.time(), found)
+        for old in [k for k, (at, _) in list(_voices.items()) if now - at > 300]:
+            _voices.pop(old, None)
+        _voices[key] = (now, found)
     return found
 
 
@@ -78,7 +80,7 @@ def design(description, lang):
         return d.get("candidate_ids") or [d["draft_id"]]
     ids = once()
     if len(ids) < 3:
-        with ThreadPoolExecutor(2) as ex:
+        with config.Pool(2) as ex:
             ids += [i for more in ex.map(once, range(3 - len(ids))) for i in more]
     return ids
 

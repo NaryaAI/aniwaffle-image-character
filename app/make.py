@@ -6,19 +6,34 @@ Drawing is what costs money: everyone gets what speaking needs, and the moods wa
 """
 import logging
 import queue
+import secrets
 import shutil
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image
 
-from . import aniwaffle, config, db, face, gemini, look, poster
+from . import aniwaffle, config, db, face, gemini, look, poster, visitors
 
 log = logging.getLogger("make")
-to_meet, to_draw = queue.Queue(), queue.Queue()
-_closer, _pool = {}, ThreadPoolExecutor(12, "closer")   # character -> the exact look at its picture, running in the background
-_cuts, _cutter = {}, ThreadPoolExecutor(1, "cutter")     # character -> its cut-out, made one at a time
+
+
+class Line(queue.Queue):
+    """Characters waiting for a worker, together with whoever asked: on a website the work is done with that visitor's keys."""
+    def put(self, cid):
+        known.add(cid)
+        super().put((cid, config.visitor.get()))
+
+    def get(self, *a):
+        cid, who = super().get(*a)
+        config.visitor.set(who)
+        return cid
+
+
+known = set()                    # everything that was in line since the start
+to_meet, to_draw = Line(), Line()
+_closer, _pool = {}, config.Pool(12, "closer")   # character -> the exact look at its picture, running in the background
+_cuts, _cutter = {}, config.Pool(1, "cutter")     # character -> its cut-out, made one at a time
 FACES = ["happy", "surprised", "shy", "sad"]
 TRIES = 3
 TALK, ALL = 1, 2                # how much of the face is wanted: blink and mouth, or the moods as well
@@ -85,7 +100,16 @@ def tune_all():
 
 
 def after_new_key():
-    _pool.submit(quietly, tune_all)
+    if not config.SITE:
+        _pool.submit(quietly, tune_all)
+
+
+def adopt(cid):
+    """On a website a visitor changes their own copy of a ready-made character, not everybody's. Returns the copy's id."""
+    new = secrets.token_urlsafe(9)
+    shutil.copytree(home(cid), home(new))
+    db.add_character(new, {k: v for k, v in db.character(cid)["doc"].items() if k not in ("order", "seed")}, "ready", owner=visitors.me())
+    return new
 
 
 def introduce(cid, im, lang, minor):
@@ -127,7 +151,7 @@ def meet(cid):
     an = doc.get("an")
     db.patch(cid, "looking")
     cut(cid)
-    with ThreadPoolExecutor(2) as ex:
+    with config.Pool(2) as ex:
         guess = None
         if not an:
             _closer[cid] = _pool.submit(look.screen, im, gemini.LOOK_MODEL)
@@ -210,7 +234,7 @@ def draw(cid):
                     return
                 db.patch(cid, "drawing")
             t0 = time.time()
-            with ThreadPoolExecutor(8) as ex:
+            with config.Pool(8) as ex:
                 draw_all(cid, picture(cid), c["doc"]["an"], ex, drawn, level)
             db.patch(cid, "ready" if level == ALL else "met", drawn=level)
             log.info("%s drawn to level %d after %.1fs", cid, level, time.time() - t0)
@@ -313,7 +337,8 @@ def remove(cid):
     _closer.pop(cid, None)
     _cuts.pop(cid, None)
     shutil.rmtree(home(cid), ignore_errors=True)
-    if c and c["doc"].get("designed"):
+    known.discard(cid)
+    if c and c["doc"].get("designed") and config.key("aniwaffle"):     # a website has no key when it cleans up; the voice stays in the visitor's account
         quietly(aniwaffle.delete_voice, c["doc"]["designed"]["id"])
 
 
@@ -330,13 +355,41 @@ def _worker(line, step):
             line.task_done()
 
 
+UNFINISHED = ("queued", "looking", "met", "drawing")
+
+
+def go_on(c):
+    """Pick up a character that a restart interrupted."""
+    if c["status"] in UNFINISHED and c["id"] not in known and config.key("gemini"):
+        (to_draw if c["status"] in ("met", "drawing") else to_meet).put(c["id"])
+
+
+def sweep():
+    """Throw away old voice candidates, and on a website everything visitors made more than KEEP_DAYS ago."""
+    for f in (config.DATA / "samples").glob("draft-*"):
+        if f.stat().st_mtime < time.time() - 86400:
+            f.unlink(missing_ok=True)
+    if config.SITE:
+        visitors.forget_old()
+        for c in db.q("select id from characters where example=0 and created<?", time.time() - visitors.KEEP_DAYS * 86400):
+            remove(c["id"])
+
+
+def _sweep():
+    while True:
+        quietly(sweep)
+        time.sleep(1800)
+
+
 def start():
     for line, step, n in ((to_meet, meet, 6), (to_draw, draw, config.MAKERS)):
         for _ in range(n):
             threading.Thread(target=_worker, args=(line, step), daemon=True).start()
     after_new_key()
-    for c in db.q("select id, status from characters where status in ('queued','looking','met','drawing') order by created"):   # a restart interrupted these
-        (to_draw if c["status"] in ("met", "drawing") else to_meet).put(c["id"])
+    if not config.SITE:             # a website has no keys until the visitor is back
+        for c in db.q(f"select id, status from characters where status in {UNFINISHED} order by created"):
+            go_on(c)
+    threading.Thread(target=_sweep, daemon=True).start()
     for c in db.q("select id, doc from characters where example=0 and status in ('met','drawing','ready') order by created"):
         if '"tint"' not in c["doc"]:
             _pool.submit(quietly, stand, c["id"])

@@ -106,7 +106,10 @@ def stop():
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s", datefmt="%H:%M:%S")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    host, port = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", 8790))
+    host, port = os.environ.get("HOST", "127.0.0.1"), engine.PAGE
+    if config.SITE and not os.environ.get("SECRET_KEY"):
+        sys.exit("SITE_HOST makes this a public website. It also needs SECRET_KEY, any long random text, to encrypt the visitors' cookies.")
+    os.environ["INSIDE"] = secrets.token_hex(32)          # lets the worker ask the page's server for a caller's keys
     if not (config.ROOT / "web/dist/index.html").exists():
         sys.exit("The page is not built yet. Run ./run.sh, or: cd web && npm ci && npm run build")
     for p in (port, engine.PORT, engine.PORT + 1):
@@ -116,10 +119,11 @@ def main():
         os.environ.update(LIVEKIT_URL=f"ws://127.0.0.1:{engine.PORT}", LIVEKIT_API_KEY="local", LIVEKIT_API_SECRET=secrets.token_hex(32))
         os.environ["LIVEKIT_CONFIG"] = engine.server_config(host)
         keep("livekit-server", [livekit()])
+    os.environ.setdefault("LIVEKIT_AGENTS_PRELOAD_LOCAL_INFERENCE", "0")      # 450 MB for a turn detector we do not use: Deepgram has its own
     keep("agent", [sys.executable, "-m", "livekit.agents", "start", "app/agent.py", "--log-level", os.environ.get("LOG_LEVEL") or "ERROR", "--log-format", "colored"])
     threading.Thread(target=cutter, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    print(f"\n    Picture Call is starting: http://localhost:{port}\n", flush=True)
+    print(f"\n    Aniwaffle Image Character is starting: http://{config.SITE[0] if config.SITE else f'localhost:{port}'}\n", flush=True)
     try:
         uvicorn.run("app.main:app", host=host, port=port, log_level="warning")
     finally:

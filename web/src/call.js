@@ -1,6 +1,7 @@
 // One live conversation over LiveKit: brings the visitor and the character into a room and turns what comes back
 // into loudness for the mouth, a mood for the face and lines for the captions.
 import { Room, RoomEvent } from 'livekit-client';
+import { SITE } from './i18n.js';
 import { audio, rms } from './sound.js';
 
 // app/agent.py asks the character to mark feelings in the text. The tags arrive together with the voice.
@@ -15,7 +16,7 @@ export class Call {
 
   async start({ typing = false, hold = null } = {}) {
     // The character is there within a second. If nobody comes, the worker is just starting again: try a new room once.
-    try { await this.join(typing, 7_000); }
+    try { await this.join(typing, SITE ? 15_000 : 7_000); }
     catch (e) {
       if (e.code === 'alone' && !this.over) e = await this.join(typing, 15_000).then(() => null, e => e);
       if (e) { this.finish('lost', true); throw e.code === 'alone' ? fault('connect') : e; }
@@ -27,10 +28,11 @@ export class Call {
   }
 
   async join(typing, patience) {
-    const r = await fetch(`/api/characters/${this.char.id}/call`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ typing }) }).catch(() => { throw fault('network'); });
+    const r = await fetch(`/api/characters/${this.char.id}/call`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ typing, instead: this.pass ?? '' }) }).catch(() => { throw fault('network'); });
     const s = await r.json().catch(() => ({}));
     if (!r.ok) throw fault(s.code ?? 'network');
     if (this.over) return;
+    this.pass = s.pass;
     this.room?.disconnect().catch(() => {});
     const room = this.room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     const mine = f => (...a) => this.room === room && f(...a), gone = mine(() => this.live && this.finish('lost'));
@@ -50,7 +52,7 @@ export class Call {
 
   // The worker reports how the character is doing, and which service refused when something is wrong.
   news(a) {
-    if (a.problem) { this.no(fault('service_' + a.problem)); if (this.live) this.finish('service_' + a.problem); return; }
+    if (a.problem) { const why = a.problem === 'time' ? 'time' : 'service_' + a.problem; this.no(fault(why)); if (this.live) this.finish(why); return; }
     const state = a['lk.agent.state']; if (!state) return;
     if (state !== 'initializing') this.ok();
     this.setSpeaking(state === 'speaking');

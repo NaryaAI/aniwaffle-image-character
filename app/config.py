@@ -1,7 +1,9 @@
 """Settings. The keys live in .env. The settings page writes that file, and every use reads it again, so a new key works at once."""
+import contextvars
 import os
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -16,9 +18,17 @@ DEFAULTS = {
     "OPENAI_MODEL": "gpt-6-luna",
     "DEEPGRAM_MODEL": "flux-general-multi-v1.5",
 }
+SITE = [h for h in os.environ.get("SITE_HOST", "").replace(" ", "").split(",") if h]      # set: a public website, see app/visitors.py
 MAX_UPLOAD_MB = 20
 MAKERS = 2                  # characters being drawn at the same time
+visitor = contextvars.ContextVar("visitor", default=None)     # on a website: who asked, with their keys
 _lock = threading.Lock()
+
+
+class Pool(ThreadPoolExecutor):
+    """Threads that still know who asked."""
+    def submit(self, f, /, *a, **k):
+        return super().submit(contextvars.copy_context().run, f, *a, **k)
 
 
 def _file():
@@ -36,6 +46,9 @@ def get(name):
 
 
 def key(service):
+    """On a website only the visitor's own keys count, never ones that happen to be set on the server."""
+    if SITE:
+        return ((visitor.get() or {}).get("keys") or {}).get(service, "")
     return get(KEYS[service])
 
 

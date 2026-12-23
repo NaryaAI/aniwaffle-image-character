@@ -4,7 +4,7 @@ import io
 import json
 import logging
 import time
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, wait
 
 import httpx
 from PIL import Image
@@ -17,7 +17,7 @@ LOOK_MODEL = ("gemini-3.8-flash", "low")         # exact, but one answer in ten 
 QUICK_MODEL = ("gemini-3.5-flash", "minimal")    # two to four seconds, boxes a little less tight
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 _http = httpx.Client(limits=httpx.Limits(max_connections=60))
-_race = ThreadPoolExecutor(32, "ask")
+_race = config.Pool(32, "ask")
 SLOW = {QUICK_MODEL: 5, LOOK_MODEL: 9}           # seconds until a second attempt starts
 
 

@@ -2,11 +2,13 @@
 
 [日本語](README.ja.md)
 
-*Mezame* (目覚め) is Japanese for waking up. Drop in a picture of a character and it wakes up: you can talk with them, out loud or by typing. They get a name, a personality and a voice, and their face moves while they speak. Everything runs on your own computer with your own keys.
+*Mezame* (目覚め) is Japanese for waking up. Drop in a picture of a character, and about half a minute later they wake up with a name, a personality and a voice. You can talk with them, out loud or by typing, and their face moves while they speak.
 
-![The front page: a fox-eared shrine guardian on a poster with a button to talk to her](docs/home-en.webp)
+![A fox-eared shrine guardian says hello: her mouth, eyes and expression move with the words](docs/hello-en.webp)
 
-26 ready-made characters are included, in Japanese and English.
+**Try it at [mezame.aniwaffle.com](https://mezame.aniwaffle.com/)**, or run it on your own computer as described below. Both work with your own keys. 26 ready-made characters are included, in Japanese and English, and you can hear them say hello without any key.
+
+![The front page: her poster, and a button to bring your own picture](docs/home-en.webp)
 
 ## Start
 
@@ -111,6 +113,10 @@ Conversations are for a general audience. The characters say they are an AI when
 ```
 
 They need no keys: small stand-ins answer for the services. One test makes a whole typed call through the real LiveKit server.
+
+## Bugs and ideas
+
+Please [open an issue](https://github.com/NaryaAI/aniwaffle-mezame/issues). For a security problem, use [a private report](https://github.com/NaryaAI/aniwaffle-mezame/security/advisories/new) instead. Never paste a key into either.
 
 ## Licence
 

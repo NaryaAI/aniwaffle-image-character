@@ -182,7 +182,7 @@ def test_only_the_sites_own_names_are_served():
     assert get("evil.test").status_code == 403 and get("10.0.0.7:10000", "/healthz").json() == {"ok": True}
     r = get("old.test", "/settings?lang=en")
     assert r.status_code == 307 and r.headers["location"] == "https://demo.test/settings?lang=en"
-    assert "<html data-site " in get("demo.test").text
+    assert "<html data-site " in get("demo.test").text and 'content="https://demo.test/static/card.jpg"' in get("demo.test").text
 
 
 def test_interrupted_characters_wait_for_their_visitor():

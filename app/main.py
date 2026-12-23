@@ -450,4 +450,5 @@ def page(cid: str | None = None):
     html = (DIST / "index.html").read_text(encoding="utf-8")
     if config.SITE:                                         # the page words a few things differently
         html = html.replace("<html ", "<html data-site ", 1)
+        html = html.replace("</head>", f'<meta property="og:image" content="https://{config.SITE[0]}/static/card.jpg">\n</head>', 1)   # links to it show a picture
     return HTMLResponse(html, 200 if not cid or visible(db.character(cid)) else 404, headers={"Cache-Control": "no-cache"})
